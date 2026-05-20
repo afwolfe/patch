@@ -1,8 +1,3 @@
-/* global localStorage, Pebble */
-
-console.log('=== JAVASCRIPT FILE STARTING ===');
-console.log('Pebble object available: ' + (typeof Pebble !== 'undefined'));
-
 // AppKeys
 var KEY_CONTACT_INDEX = 0;
 var KEY_VOICE_TEXT = 1;
@@ -113,84 +108,13 @@ var TOKEN_REFRESH_TIMEOUT_MS = 15 * 1000;
 var TOKEN_REFRESH_MAX_ATTEMPTS = 3;
 var TOKEN_REFRESH_BASE_RETRY_MS = 1200;
 var DEBUG_HEARTBEAT_STORAGE_KEY = 'patch_pkjs_debug_heartbeat';
-// Toggle on for emulator/app-store screenshots to bypass real auth/config.
-var DEMO_MODE_ENABLED = false;
-var DEMO_MODE_STORAGE_KEY = 'patch_demo_mode';
-var DEMO_TARGET_EMAIL = 'demo@outlook.com';
-var DEMO_CONTACTS = [
-  { name: 'Alex Chen', phone: '5550101', emoji: '1F60E' },
-  { name: 'Sam Rivera', phone: '5550134', emoji: '1F44D' },
-  { name: 'Jamie Park', phone: '5550177', emoji: '1F389' },
-  { name: 'Taylor Reed', phone: '5550199', emoji: '1F64F' }
-];
-var DEMO_CANNED_MESSAGES = [
-  'On my way',
-  'Running 10 minutes late',
-  'Can\'t talk right now',
-  'Call you in 5',
-  'Here now',
-  'Thanks!'
-];
 
 var s_refreshInFlight = false;
 var s_refreshWaiters = [];
 
-function isDemoModeEnabled() {
-  if (DEMO_MODE_ENABLED) {
-    return true;
-  }
 
-  var raw = '';
-  try {
-    raw = String(localStorage.getItem(DEMO_MODE_STORAGE_KEY) || '').trim().toLowerCase();
-  } catch (e) {
-    return false;
-  }
-
-  return raw === '1' || raw === 'true' || raw === 'on';
-}
-
-function buildDemoSettings() {
-  var expiresAt = Date.now() + (24 * 60 * 60 * 1000);
-
-  return {
-    contacts: normalizeContacts(DEMO_CONTACTS),
-    cannedMessages: normalizeCannedMessages(DEMO_CANNED_MESSAGES),
-    graph: normalizeGraphForStorage({
-      accessToken: 'demo-mode-token',
-      refreshToken: '',
-      expiresIn: 24 * 60 * 60,
-      tokenType: 'Bearer',
-      scope: OAUTH_CONFIG.scope,
-      clientId: OAUTH_CONFIG.clientId,
-      tenantId: OAUTH_CONFIG.tenantId,
-      redirectUri: OAUTH_CONFIG.redirectUri,
-      expiresAt: expiresAt
-    }),
-    targetEmail: DEMO_TARGET_EMAIL,
-    quitAfterSend: false,
-    allLowercase: false,
-    removeTrailingPeriod: false
-  };
-}
-
-function simulateDemoSend(contactName) {
-  var statusMsg = {};
-  statusMsg[KEY_STATUS] = 'Sending (demo)...';
-  Pebble.sendAppMessage(statusMsg);
-
-  setTimeout(function() {
-    var doneMsg = {};
-    doneMsg[KEY_STATUS] = 'Email sent to ' + contactName + '!';
-    Pebble.sendAppMessage(doneMsg);
-  }, 350);
-}
-
-// Register appmessage handler IMMEDIATELY
-console.log('=== REGISTERING APPMESSAGE HANDLER ===');
 Pebble.addEventListener('appmessage', function(e) {
-  console.log('=== APPMESSAGE HANDLER TRIGGERED ===');
-  console.log('Appmessage payload keys: ' + Object.keys(e.payload || {}).join(','));
+  console.debug('Appmessage payload keys: ' + Object.keys(e.payload || {}).join(','));
   
   handleAppMessage(e);
 });
@@ -207,9 +131,7 @@ function handleAppMessage(e) {
   var s = getSettings();
   var rawMessageText = '';
   
-  console.log('=== Message received from watch ===');
   console.log('Message metadata: contactIndex=' + index + ', hasVoiceText=' + (!!text) + ', cannedIndex=' + (isCannedSelection ? cannedIndex : 'none'));
-  console.log('Current settings summary: ' + getSettingsLogSummary(s));
 
   // Validation
   if (typeof index !== 'number' || !s.contacts[index]) {
@@ -268,14 +190,6 @@ function handleAppMessage(e) {
 
   var contact = s.contacts[index];
   var outgoingMessageText = formatOutgoingMessageText(rawMessageText, s);
-
-  if (isDemoModeEnabled()) {
-    var demoContactName = String(contact && contact.name || 'contact');
-    console.log('Demo mode enabled; skipping token validation and network send.');
-    simulateDemoSend(demoContactName);
-    sendAuthStateToWatch(AUTH_STATE_OK);
-    return;
-  }
 
   console.log('Sending ' + (isCannedSelection ? 'canned' : 'dictated') + ' message for contactIndex=' + index);
 
@@ -617,10 +531,6 @@ function getContactDisplayName(contact) {
 }
 
 function getSettings() {
-  if (isDemoModeEnabled()) {
-    return buildDemoSettings();
-  }
-
   try {
     var parsed = JSON.parse(localStorage.getItem('settings')) || {};
 
@@ -747,10 +657,6 @@ Pebble.addEventListener('ready', function() {
   console.log('Pebble object available: ' + (typeof Pebble !== 'undefined'));
   console.log('sendAppMessage available: ' + (typeof Pebble.sendAppMessage === 'function'));
 
-  if (isDemoModeEnabled()) {
-    console.log('Demo mode active: using sample contacts/canned messages and bypassing auth.');
-  }
-
   sendContactsToWatch();
   sendCannedMessagesToWatch();
 
@@ -787,14 +693,13 @@ Pebble.addEventListener('ready', function() {
 
 // OAuth 2.0 Configuration for Public Client (PKCE Flow)
 var OAUTH_CONFIG = {
-  clientId: 'b9260194-8028-48ae-8907-e30182eda409', // Shared default client ID (BYO override available in config page)
-  tenantId: 'common', // Use 'common' for multi-tenant, or your specific tenant ID
-  redirectUri: 'https://mattnovelli.github.io/patch/', // Hosted OAuth receiver page (GitHub Pages /docs)
-  scope: 'https://graph.microsoft.com/Mail.Send offline_access',
-  responseType: 'code', // Using authorization code with PKCE
-  responseMode: 'query' // Authorization code callback in query params
+  clientId: "fd6f938f-3758-4752-9a2e-37842d63cce0",
+  tenantId: "common",
+  redirectUri: "https://afwolfe.github.io/patch/",
+  scope: "https://graph.microsoft.com/Mail.Send offline_access",
+  responseType: "code",
+  responseMode: "query",
 };
-
 // Hosted configuration page URL (typically a GitHub Pages URL).
 // This page should handle OAuth and return settings via pebblejs://close#<json>
 var CONFIG_PAGE_URL = OAUTH_CONFIG.redirectUri;
@@ -1576,5 +1481,3 @@ Pebble.addEventListener('webviewclosed', function(e) {
     Pebble.sendAppMessage(statusMsg);
   });
 });
-
-console.log('=== JAVASCRIPT FILE FULLY LOADED ===');
