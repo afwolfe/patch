@@ -768,38 +768,8 @@ function getAuthConfig(settings) {
   };
 }
 
-function getOriginFromUri(uri) {
-  var value = String(uri || '').trim();
-  if (!value) {
-    return '';
-  }
-
-  try {
-    if (typeof URL === 'function') {
-      return new URL(value).origin;
-    }
-  } catch (e) {
-    // Fall through to regex fallback for runtimes without URL support.
-  }
-
-  var match = value.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\/?#]+/);
-  return match ? match[0] : '';
-}
-
 function setTokenRequestHeaders(xhr, redirectUri) {
   xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-
-  var origin = getOriginFromUri(redirectUri || OAUTH_CONFIG.redirectUri);
-  if (!origin) {
-    return;
-  }
-
-  try {
-    xhr.setRequestHeader('Origin', origin);
-    console.log('Token request Origin header set: ' + origin);
-  } catch (e) {
-    console.log('Token request Origin header unavailable: ' + e);
-  }
 }
 
 function queueRefreshWaiter(callback) {
