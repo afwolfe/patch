@@ -376,20 +376,18 @@
         color: var(--link-hover);
       }
 
+      /* ── Contact list ─────────────────────────────────────────── */
       .contact-list {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 6px;
         margin-top: 10px;
       }
 
       .contact-row {
-        display: grid;
-        grid-template-columns:
-          minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr)
-          auto;
-        gap: 8px;
-        align-items: end;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
         padding: 10px;
         border: 1px solid var(--table-border);
         border-radius: 8px;
@@ -397,13 +395,104 @@
       }
 
       .contact-row .field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         margin: 0;
+      }
+
+      .contact-row .field label {
+        flex: 0 0 52px;
+        margin: 0;
+        font-size: 12px;
+        text-align: right;
+        color: var(--label);
+      }
+
+      .contact-row .field input,
+      .contact-row .field select {
+        flex: 1;
       }
 
       .contact-row button {
         white-space: nowrap;
+        align-self: flex-end;
       }
 
+      /* drag handle */
+      .drag-handle {
+        flex: 0 0 auto;
+        cursor: grab;
+        color: var(--muted);
+        opacity: 0.5;
+        padding: 2px 2px;
+        user-select: none;
+        line-height: 1;
+        font-size: 16px;
+        touch-action: none;
+      }
+      .drag-handle:hover {
+        opacity: 1;
+      }
+      .drag-handle:active {
+        cursor: grabbing;
+      }
+
+      /* inline label+input pairs */
+      .contact-field {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .contact-field label {
+        flex: 0 0 auto;
+        margin: 0;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--label);
+        white-space: nowrap;
+      }
+
+      .contact-field input,
+      .contact-field select {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 7px 10px;
+      }
+
+      /* emoji field narrower */
+      .contact-field.emoji-field {
+        flex: 0 0 auto;
+      }
+      .contact-field.emoji-field select {
+        width: 130px;
+        flex: none;
+      }
+
+      .contact-row .remove-contact {
+        flex: 0 0 auto;
+        padding: 7px 11px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      /* dragging state */
+      .contact-row.dragging {
+        opacity: 0.4;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+      }
+
+      .contact-row.drag-over {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+      }
+
+      /* ── Canned messages (unchanged) ─────────────────────────── */
       .canned-list {
         display: flex;
         flex-direction: column;
@@ -510,8 +599,13 @@
           padding: 12px;
         }
 
+        /* stack contact fields on narrow screens */
         .contact-row {
-          grid-template-columns: 1fr;
+          flex-wrap: wrap;
+        }
+
+        .contact-field.emoji-field select {
+          width: 110px;
         }
 
         .canned-row {
@@ -693,9 +787,10 @@
 
         <div class="section">
           <h3>Contacts</h3>
+          <div class="help">Drag the handle on the left to reorder.</div>
 
           <div id="contactsList" class="contact-list"></div>
-          <div id="contactsEmpty" class="help">
+          <div id="contactsEmpty" class="help" style="margin-top:8px">
             No contacts yet. Add one to get started.
           </div>
           <div class="btn-row" style="margin-top: 10px">
@@ -747,93 +842,22 @@
           /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
         var CONTACT_EMOJI_DEFAULT = "1F603";
         var CONTACT_EMOJI_CODES = [
-          "1F601",
-          "1F602",
-          "1F603",
-          "1F604",
-          "1F605",
-          "1F606",
-          "1F609",
-          "1F60A",
-          "1F60B",
-          "1F60C",
-          "1F60D",
-          "1F60F",
-          "1F612",
-          "1F613",
-          "1F614",
-          "1F616",
-          "1F618",
-          "1F61A",
-          "1F61C",
-          "263A",
-          "1F607",
-          "1F608",
-          "1F60E",
-          "1F610",
-          "1F611",
-          "1F615",
-          "1F617",
-          "1F619",
-          "1F61B",
-          "1F61F",
-          "1F626",
-          "1F627",
-          "1F62C",
-          "1F62E",
-          "1F62F",
-          "1F634",
-          "1F636",
-          "1F425",
-          "2764",
-          "1F493",
-          "1F61D",
-          "1F61E",
-          "1F620",
-          "1F621",
-          "1F622",
-          "1F623",
-          "1F624",
-          "1F625",
-          "1F628",
-          "1F629",
-          "1F62A",
-          "1F62B",
-          "1F62D",
-          "1F630",
-          "1F631",
-          "1F632",
-          "1F633",
-          "1F635",
-          "1F637",
-          "1F600",
-          "1F494",
-          "1F495",
-          "1F496",
-          "1F497",
-          "1F498",
-          "1F49D",
-          "1F49E",
-          "1F49F",
-          "1F37A",
-          "1F37B",
-          "1F389",
-          "270B",
-          "270C",
-          "1F44D",
-          "1F44E",
-          "1F64F",
-          "1F4A9",
+          "1F601","1F602","1F603","1F604","1F605","1F606","1F609","1F60A",
+          "1F60B","1F60C","1F60D","1F60F","1F612","1F613","1F614","1F616",
+          "1F618","1F61A","1F61C","263A","1F607","1F608","1F60E","1F610",
+          "1F611","1F615","1F617","1F619","1F61B","1F61F","1F626","1F627",
+          "1F62C","1F62E","1F62F","1F634","1F636","1F425","2764","1F493",
+          "1F61D","1F61E","1F620","1F621","1F622","1F623","1F624","1F625",
+          "1F628","1F629","1F62A","1F62B","1F62D","1F630","1F631","1F632",
+          "1F633","1F635","1F637","1F600","1F494","1F495","1F496","1F497",
+          "1F498","1F49D","1F49E","1F49F","1F37A","1F37B","1F389","270B",
+          "270C","1F44D","1F44E","1F64F","1F4A9",
         ];
         var CONTACT_EMOJI_LOOKUP = {};
         var MAX_CANNED_MESSAGES = 10;
         var MAX_CANNED_MESSAGE_LENGTH = 140;
 
-        for (
-          var emojiIdx = 0;
-          emojiIdx < CONTACT_EMOJI_CODES.length;
-          emojiIdx++
-        ) {
+        for (var emojiIdx = 0; emojiIdx < CONTACT_EMOJI_CODES.length; emojiIdx++) {
           CONTACT_EMOJI_LOOKUP[CONTACT_EMOJI_CODES[emojiIdx]] = true;
         }
 
@@ -847,6 +871,153 @@
           allLowercase: false,
         };
 
+        // ── Drag-and-drop state ──────────────────────────────────
+        var dragSrc = null;
+
+        function onDragStart(e) {
+          dragSrc = this.closest(".contact-row");
+          dragSrc.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", ""); // required for Firefox
+        }
+
+        function onDragOver(e) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          var row = this.closest(".contact-row");
+          if (row && row !== dragSrc) {
+            row.classList.add("drag-over");
+          }
+        }
+
+        function onDragLeave() {
+          var row = this.closest(".contact-row");
+          if (row) row.classList.remove("drag-over");
+        }
+
+        function onDrop(e) {
+          e.preventDefault();
+          var row = this.closest(".contact-row");
+          if (!row || !dragSrc || row === dragSrc) return;
+          row.classList.remove("drag-over");
+
+          var list = document.getElementById("contactsList");
+          var rows = Array.from(list.children);
+          var srcIdx = rows.indexOf(dragSrc);
+          var dstIdx = rows.indexOf(row);
+
+          if (srcIdx < dstIdx) {
+            list.insertBefore(dragSrc, row.nextSibling);
+          } else {
+            list.insertBefore(dragSrc, row);
+          }
+        }
+
+        function onDragEnd() {
+          if (dragSrc) dragSrc.classList.remove("dragging");
+          var list = document.getElementById("contactsList");
+          Array.from(list.querySelectorAll(".contact-row")).forEach(function(r) {
+            r.classList.remove("drag-over");
+          });
+          dragSrc = null;
+        }
+
+        // Touch-based reordering (for mobile / Pebble webview)
+        var touchDragSrc = null;
+        var touchClone = null;
+        var touchOffsetY = 0;
+
+        function onTouchStart(e) {
+          var handle = e.target.closest(".drag-handle");
+          if (!handle) return;
+          touchDragSrc = handle.closest(".contact-row");
+          var touch = e.touches[0];
+          var rect = touchDragSrc.getBoundingClientRect();
+          touchOffsetY = touch.clientY - rect.top;
+
+          touchClone = touchDragSrc.cloneNode(true);
+          touchClone.style.cssText = [
+            "position:fixed",
+            "left:" + rect.left + "px",
+            "top:" + rect.top + "px",
+            "width:" + rect.width + "px",
+            "opacity:0.85",
+            "pointer-events:none",
+            "z-index:9999",
+            "border:1px solid var(--accent)",
+            "border-radius:8px",
+            "background:var(--surface-soft)",
+          ].join(";");
+          document.body.appendChild(touchClone);
+          touchDragSrc.classList.add("dragging");
+          e.preventDefault();
+        }
+
+        function onTouchMove(e) {
+          if (!touchDragSrc || !touchClone) return;
+          e.preventDefault();
+          var touch = e.touches[0];
+          touchClone.style.top = (touch.clientY - touchOffsetY) + "px";
+
+          var list = document.getElementById("contactsList");
+          var rows = Array.from(list.querySelectorAll(".contact-row"));
+          rows.forEach(function(r) { r.classList.remove("drag-over"); });
+
+          var target = rows.find(function(r) {
+            if (r === touchDragSrc) return false;
+            var rect = r.getBoundingClientRect();
+            return touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+          });
+          if (target) target.classList.add("drag-over");
+        }
+
+        function onTouchEnd(e) {
+          if (!touchDragSrc) return;
+          var touch = e.changedTouches[0];
+          var list = document.getElementById("contactsList");
+          var rows = Array.from(list.querySelectorAll(".contact-row"));
+
+          var target = rows.find(function(r) {
+            if (r === touchDragSrc) return false;
+            var rect = r.getBoundingClientRect();
+            return touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+          });
+
+          if (target) {
+            var srcIdx = rows.indexOf(touchDragSrc);
+            var dstIdx = rows.indexOf(target);
+            if (srcIdx < dstIdx) {
+              list.insertBefore(touchDragSrc, target.nextSibling);
+            } else {
+              list.insertBefore(touchDragSrc, target);
+            }
+          }
+
+          rows.forEach(function(r) { r.classList.remove("drag-over"); });
+          touchDragSrc.classList.remove("dragging");
+          if (touchClone && touchClone.parentNode) touchClone.parentNode.removeChild(touchClone);
+          touchDragSrc = null;
+          touchClone = null;
+        }
+
+        function attachDragListeners(row) {
+          row.setAttribute("draggable", "false"); // row itself not draggable
+          var handle = row.querySelector(".drag-handle");
+          if (handle) {
+            handle.setAttribute("draggable", "true");
+            handle.addEventListener("dragstart", onDragStart.bind(handle));
+          }
+          row.addEventListener("dragover", onDragOver.bind(row));
+          row.addEventListener("dragleave", onDragLeave.bind(row));
+          row.addEventListener("drop", onDrop.bind(row));
+          row.addEventListener("dragend", onDragEnd.bind(row));
+          // Touch
+          row.addEventListener("touchstart", onTouchStart, { passive: false });
+          row.addEventListener("touchmove", onTouchMove, { passive: false });
+          row.addEventListener("touchend", onTouchEnd);
+        }
+
+        // ── Utility ──────────────────────────────────────────────
         function getParam(name) {
           var params = new URLSearchParams(window.location.search);
           return params.get(name);
@@ -875,9 +1046,7 @@
         }
 
         function getClientId() {
-          if (!isUsingCustomClient()) {
-            return PROVIDED_CLIENT_ID;
-          }
+          if (!isUsingCustomClient()) return PROVIDED_CLIENT_ID;
           return document.getElementById("clientId").value.trim();
         }
 
@@ -895,26 +1064,14 @@
 
         function normalizeCustomClientId(value) {
           var v = String(value || "").trim();
-          if (!v || v === PROVIDED_CLIENT_ID) {
-            return "";
-          }
-
-          if (v === CLIENT_ID_PLACEHOLDER || /^YOUR_/i.test(v)) {
-            return "";
-          }
-
-          if (!CLIENT_ID_REGEX.test(v)) {
-            return "";
-          }
-
+          if (!v || v === PROVIDED_CLIENT_ID) return "";
+          if (v === CLIENT_ID_PLACEHOLDER || /^YOUR_/i.test(v)) return "";
+          if (!CLIENT_ID_REGEX.test(v)) return "";
           return v;
         }
 
         function emojiFromCodepoint(code) {
-          if (!code || typeof String.fromCodePoint !== "function") {
-            return "";
-          }
-
+          if (!code || typeof String.fromCodePoint !== "function") return "";
           try {
             return String.fromCodePoint(parseInt(code, 16));
           } catch (e) {
@@ -923,20 +1080,14 @@
         }
 
         function normalizeEmojiCodepoint(code) {
-          var v = String(code || "")
-            .trim()
-            .toUpperCase();
-          if (!v) {
-            return "";
-          }
-
+          var v = String(code || "").trim().toUpperCase();
+          if (!v) return "";
           return CONTACT_EMOJI_LOOKUP[v] ? v : "";
         }
 
         function normalizeContacts(contacts) {
           var list = Array.isArray(contacts) ? contacts : [];
           var normalized = [];
-
           for (var i = 0; i < list.length; i++) {
             var c = list[i] || {};
             normalized.push({
@@ -945,59 +1096,37 @@
               emoji: normalizeEmojiCodepoint(c.emoji),
             });
           }
-
           return normalized;
         }
 
         function normalizeCannedMessages(messages) {
           var list = Array.isArray(messages) ? messages : [];
           var normalized = [];
-
           for (var i = 0; i < list.length; i++) {
             var raw = list[i];
             var text = typeof raw === "string" ? raw : raw && raw.text;
-            text = String(text || "")
-              .replace(/[\r\n]+/g, " ")
-              .trim();
-
-            if (!text) {
-              continue;
-            }
-
-            if (text.length > MAX_CANNED_MESSAGE_LENGTH) {
-              text = text.slice(0, MAX_CANNED_MESSAGE_LENGTH);
-            }
-
+            text = String(text || "").replace(/[\r\n]+/g, " ").trim();
+            if (!text) continue;
+            if (text.length > MAX_CANNED_MESSAGE_LENGTH) text = text.slice(0, MAX_CANNED_MESSAGE_LENGTH);
             normalized.push(text);
-            if (normalized.length >= MAX_CANNED_MESSAGES) {
-              break;
-            }
+            if (normalized.length >= MAX_CANNED_MESSAGES) break;
           }
-
           return normalized;
         }
 
         function populateEmojiSelect(select) {
-          if (!select) {
-            return;
-          }
-
+          if (!select) return;
           select.innerHTML = "";
           var defaultOption = document.createElement("option");
           defaultOption.value = "";
-          defaultOption.textContent =
-            emojiFromCodepoint(CONTACT_EMOJI_DEFAULT) + " Default";
+          defaultOption.textContent = emojiFromCodepoint(CONTACT_EMOJI_DEFAULT) + " Default";
           select.appendChild(defaultOption);
 
           for (var i = 0; i < CONTACT_EMOJI_CODES.length; i++) {
             var code = CONTACT_EMOJI_CODES[i];
-            if (code === CONTACT_EMOJI_DEFAULT) {
-              continue;
-            }
-
+            if (code === CONTACT_EMOJI_DEFAULT) continue;
             var option = document.createElement("option");
             option.value = code;
-
             var glyph = emojiFromCodepoint(code);
             option.textContent = (glyph ? glyph + " " : "") + "U+" + code;
             select.appendChild(option);
@@ -1007,9 +1136,7 @@
         function updateContactsEmptyHint() {
           var list = document.getElementById("contactsList");
           var hint = document.getElementById("contactsEmpty");
-          if (!list || !hint) {
-            return;
-          }
+          if (!list || !hint) return;
           hint.style.display = list.children.length > 0 ? "none" : "block";
         }
 
@@ -1017,62 +1144,82 @@
           var list = document.getElementById("cannedList");
           var hint = document.getElementById("cannedEmpty");
           var addButton = document.getElementById("addCannedButton");
-          if (!list || !hint) {
-            return;
-          }
-
+          if (!list || !hint) return;
           hint.style.display = list.children.length > 0 ? "none" : "block";
-          if (addButton) {
-            addButton.disabled = list.children.length >= MAX_CANNED_MESSAGES;
-          }
+          if (addButton) addButton.disabled = list.children.length >= MAX_CANNED_MESSAGES;
         }
 
         function createContactRow(contact) {
           var row = document.createElement("div");
           row.className = "contact-row";
-          row.innerHTML = [
-            '<div class="field">',
-            "<label>Emoji</label>",
-            '<select class="contact-emoji"></select>',
-            "</div>",
-            '<div class="field">',
-            "<label>Contact Name</label>",
-            '<input type="text" class="contact-name" placeholder="Eric" />',
-            "</div>",
-            '<div class="field">',
-            "<label>Contact Phone</label>",
-            '<input type="tel" class="contact-phone" placeholder="2178675309" />',
-            "</div>",
-            '<button type="button" class="secondary remove-contact">Remove</button>',
-          ].join("");
 
-          var emojiSelect = row.querySelector(".contact-emoji");
+          // Drag handle
+          var handle = document.createElement("span");
+          handle.className = "drag-handle";
+          handle.title = "Drag to reorder";
+          handle.innerHTML = "&#8942;&#8942;"; // ⋮⋮ six-dot grip
+          row.appendChild(handle);
+
+          // Emoji field
+          var emojiField = document.createElement("div");
+          emojiField.className = "contact-field emoji-field";
+          var emojiLabel = document.createElement("label");
+          emojiLabel.textContent = "Emoji";
+          var emojiSelect = document.createElement("select");
+          emojiSelect.className = "contact-emoji";
           populateEmojiSelect(emojiSelect);
           var selectedEmoji = normalizeEmojiCodepoint(contact && contact.emoji);
           emojiSelect.value = selectedEmoji;
+          emojiField.appendChild(emojiLabel);
+          emojiField.appendChild(emojiSelect);
+          row.appendChild(emojiField);
 
-          row.querySelector(".contact-name").value =
-            contact && contact.name ? contact.name : "";
-          row.querySelector(".contact-phone").value =
-            contact && contact.phone ? contact.phone : "";
+          // Name field
+          var nameField = document.createElement("div");
+          nameField.className = "contact-field";
+          var nameLabel = document.createElement("label");
+          nameLabel.textContent = "Name";
+          var nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.className = "contact-name";
+          nameInput.placeholder = "Eric";
+          nameInput.value = contact && contact.name ? contact.name : "";
+          nameField.appendChild(nameLabel);
+          nameField.appendChild(nameInput);
+          row.appendChild(nameField);
 
-          row
-            .querySelector(".remove-contact")
-            .addEventListener("click", function () {
-              if (row.parentNode) {
-                row.parentNode.removeChild(row);
-              }
-              updateContactsEmptyHint();
-            });
+          // Phone field
+          var phoneField = document.createElement("div");
+          phoneField.className = "contact-field";
+          var phoneLabel = document.createElement("label");
+          phoneLabel.textContent = "Phone";
+          var phoneInput = document.createElement("input");
+          phoneInput.type = "tel";
+          phoneInput.className = "contact-phone";
+          phoneInput.placeholder = "2178675309";
+          phoneInput.value = contact && contact.phone ? contact.phone : "";
+          phoneField.appendChild(phoneLabel);
+          phoneField.appendChild(phoneInput);
+          row.appendChild(phoneField);
 
+          // Remove button
+          var removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "secondary remove-contact";
+          removeBtn.textContent = "Remove";
+          removeBtn.addEventListener("click", function () {
+            if (row.parentNode) row.parentNode.removeChild(row);
+            updateContactsEmptyHint();
+          });
+          row.appendChild(removeBtn);
+
+          attachDragListeners(row);
           return row;
         }
 
         function addContactRow(contact) {
           var list = document.getElementById("contactsList");
-          if (!list) {
-            return;
-          }
+          if (!list) return;
           list.appendChild(createContactRow(contact || {}));
           updateContactsEmptyHint();
         }
@@ -1087,68 +1234,44 @@
             "</div>",
             '<button type="button" class="secondary remove-canned">Remove</button>',
           ].join("");
-
           row.querySelector(".canned-text").value = String(textValue || "");
-          row
-            .querySelector(".remove-canned")
-            .addEventListener("click", function () {
-              if (row.parentNode) {
-                row.parentNode.removeChild(row);
-              }
-              updateCannedEmptyHint();
-            });
-
+          row.querySelector(".remove-canned").addEventListener("click", function () {
+            if (row.parentNode) row.parentNode.removeChild(row);
+            updateCannedEmptyHint();
+          });
           return row;
         }
 
         function addCannedRow(messageText) {
           var list = document.getElementById("cannedList");
-          if (!list || list.children.length >= MAX_CANNED_MESSAGES) {
-            return;
-          }
-
+          if (!list || list.children.length >= MAX_CANNED_MESSAGES) return;
           list.appendChild(createCannedRow(messageText || ""));
           updateCannedEmptyHint();
         }
 
         function randomString(length) {
-          var chars =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+          var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
           var arr = new Uint8Array(length);
           crypto.getRandomValues(arr);
           var result = "";
-          for (var i = 0; i < length; i++) {
-            result += chars[arr[i] % chars.length];
-          }
+          for (var i = 0; i < length; i++) result += chars[arr[i] % chars.length];
           return result;
         }
 
         function toBase64Url(bytes) {
           var binary = "";
-          for (var i = 0; i < bytes.length; i++) {
-            binary += String.fromCharCode(bytes[i]);
-          }
-          return btoa(binary)
-            .replace(/\+/g, "-")
-            .replace(/\//g, "_")
-            .replace(/=+$/g, "");
+          for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+          return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
         }
 
         function makeCodeChallenge(verifier, callback) {
           if (window.crypto && crypto.subtle && window.TextEncoder) {
             var encoder = new TextEncoder();
-            crypto.subtle
-              .digest("SHA-256", encoder.encode(verifier))
-              .then(function (buf) {
-                callback(null, toBase64Url(new Uint8Array(buf)), "S256");
-              })
-              .catch(function (err) {
-                callback(err, null, null);
-              });
+            crypto.subtle.digest("SHA-256", encoder.encode(verifier))
+              .then(function (buf) { callback(null, toBase64Url(new Uint8Array(buf)), "S256"); })
+              .catch(function (err) { callback(err, null, null); });
             return;
           }
-
-          // Fallback for older browsers where subtle crypto is not available.
           callback(null, verifier, "plain");
         }
 
@@ -1170,13 +1293,9 @@
         }
 
         function mergeBaseSettings(obj) {
-          if (!obj || typeof obj !== "object") {
-            return;
-          }
+          if (!obj || typeof obj !== "object") return;
           currentSettings.contacts = normalizeContacts(obj.contacts);
-          currentSettings.cannedMessages = normalizeCannedMessages(
-            obj.cannedMessages,
-          );
+          currentSettings.cannedMessages = normalizeCannedMessages(obj.cannedMessages);
           currentSettings.graph = obj.graph || {};
           currentSettings.graphAuth = obj.graphAuth || null;
           currentSettings.targetEmail = obj.targetEmail || "";
@@ -1188,21 +1307,14 @@
           var fromQuery = getParam("settings");
           var fromDraft = sessionStorage.getItem(SESSION_DRAFT_KEY);
           var source = fromQuery || fromDraft;
-
           if (source) {
-            try {
-              mergeBaseSettings(JSON.parse(source));
-            } catch (e) {
-              console.log("Failed to parse initial settings: " + e);
-            }
+            try { mergeBaseSettings(JSON.parse(source)); }
+            catch (e) { console.log("Failed to parse initial settings: " + e); }
           }
 
-          document.getElementById("targetEmail").value =
-            currentSettings.targetEmail || "";
-          document.getElementById("quitAfterSend").checked =
-            !!currentSettings.quitAfterSend;
-          document.getElementById("allLowercase").checked =
-            !!currentSettings.allLowercase;
+          document.getElementById("targetEmail").value = currentSettings.targetEmail || "";
+          document.getElementById("quitAfterSend").checked = !!currentSettings.quitAfterSend;
+          document.getElementById("allLowercase").checked = !!currentSettings.allLowercase;
 
           var contacts = currentSettings.contacts || [];
           var cannedMessages = currentSettings.cannedMessages || [];
@@ -1213,20 +1325,14 @@
             if (contacts.length === 0) {
               addContactRow({});
             } else {
-              for (var i = 0; i < contacts.length; i++) {
-                addContactRow(contacts[i]);
-              }
+              for (var i = 0; i < contacts.length; i++) addContactRow(contacts[i]);
             }
           }
 
           var cannedList = document.getElementById("cannedList");
           if (cannedList) {
             cannedList.innerHTML = "";
-            for (
-              var cannedIdx = 0;
-              cannedIdx < cannedMessages.length;
-              cannedIdx++
-            ) {
+            for (var cannedIdx = 0; cannedIdx < cannedMessages.length; cannedIdx++) {
               addCannedRow(cannedMessages[cannedIdx]);
             }
           }
@@ -1235,20 +1341,12 @@
           var queryClientId = normalizeCustomClientId(getParam("client_id"));
           var savedCustomClientId = normalizeCustomClientId(
             localStorage.getItem(LOCAL_CUSTOM_CLIENT_ID_KEY) ||
-              localStorage.getItem(LEGACY_CLIENT_ID_KEY) ||
-              "",
+            localStorage.getItem(LEGACY_CLIENT_ID_KEY) || ""
           );
-          var customClientId = "";
-
-          if (queryClientId) {
-            customClientId = queryClientId;
-          } else if (savedCustomClientId) {
-            customClientId = savedCustomClientId;
-          }
+          var customClientId = queryClientId || savedCustomClientId || "";
 
           document.getElementById("clientId").value = customClientId;
-          document.getElementById("authOptionCustom").checked =
-            !!customClientId;
+          document.getElementById("authOptionCustom").checked = !!customClientId;
           document.getElementById("authOptionShared").checked = !customClientId;
           updateCustomClientRow();
 
@@ -1276,113 +1374,63 @@
             var emojiSelect = rows[i].querySelector(".contact-emoji");
             var nameInput = rows[i].querySelector(".contact-name");
             var phoneInput = rows[i].querySelector(".contact-phone");
-            var emoji = normalizeEmojiCodepoint(
-              emojiSelect ? emojiSelect.value : "",
-            );
+            var emoji = normalizeEmojiCodepoint(emojiSelect ? emojiSelect.value : "");
             var name = nameInput ? nameInput.value.trim() : "";
             var phone = phoneInput ? phoneInput.value.trim() : "";
-            if (name && phone) {
-              settings.contacts.push({
-                name: name,
-                phone: phone,
-                emoji: emoji,
-              });
-            }
+            if (name && phone) settings.contacts.push({ name: name, phone: phone, emoji: emoji });
           }
 
           var cannedRows = document.querySelectorAll("#cannedList .canned-row");
           for (var cannedIdx = 0; cannedIdx < cannedRows.length; cannedIdx++) {
             var textInput = cannedRows[cannedIdx].querySelector(".canned-text");
-            var text = textInput ? textInput.value : "";
-            text = String(text || "")
-              .replace(/[\r\n]+/g, " ")
-              .trim();
-
-            if (text) {
-              settings.cannedMessages.push(text);
-            }
+            var text = String(textInput ? textInput.value : "").replace(/[\r\n]+/g, " ").trim();
+            if (text) settings.cannedMessages.push(text);
           }
-
-          settings.cannedMessages = normalizeCannedMessages(
-            settings.cannedMessages,
-          );
+          settings.cannedMessages = normalizeCannedMessages(settings.cannedMessages);
 
           if (currentSettings.graphAuth && currentSettings.graphAuth.code) {
             settings.graphAuth = currentSettings.graphAuth;
           }
-
           currentSettings = settings;
         }
 
         function renderAuthStatus() {
           if (currentSettings.graphAuth && currentSettings.graphAuth.code) {
-            setAuthStatus(
-              "Authorization complete. Press Save to finish sign-in in Pebble.",
-              true,
-            );
+            setAuthStatus("Authorization complete. Press Save to finish sign-in in Pebble.", true);
             return;
           }
-
           var g = currentSettings.graph || {};
-          if (!g.accessToken) {
-            setAuthStatus("Not signed in.", false);
-            return;
-          }
-
+          if (!g.accessToken) { setAuthStatus("Not signed in.", false); return; }
           var expiresAt = g.expiresAt || 0;
           if (expiresAt && Date.now() > expiresAt) {
-            setAuthStatus(
-              "Signed in token expired. Re-authenticate to continue.",
-              false,
-            );
+            setAuthStatus("Signed in token expired. Re-authenticate to continue.", false);
             return;
           }
-
           if (expiresAt) {
-            setAuthStatus(
-              "Signed in. Token expires: " +
-                new Date(expiresAt).toLocaleString(),
-              true,
-            );
+            setAuthStatus("Signed in. Token expires: " + new Date(expiresAt).toLocaleString(), true);
             return;
           }
-
           setAuthStatus("Signed in.", true);
         }
 
         function stashAuthorizationCodeForPebble(code, expectedState) {
           var state = getParam("state");
           var verifier = sessionStorage.getItem(SESSION_VERIFIER_KEY);
-
           if (!state || state !== expectedState) {
-            setAuthStatus("OAuth state mismatch. Please sign in again.", false);
-            return;
+            setAuthStatus("OAuth state mismatch. Please sign in again.", false); return;
           }
-
           if (!verifier) {
-            setAuthStatus(
-              "Missing PKCE verifier. Please sign in again.",
-              false,
-            );
-            return;
+            setAuthStatus("Missing PKCE verifier. Please sign in again.", false); return;
           }
-
           var clientId = isUsingCustomClient()
             ? normalizeCustomClientId(document.getElementById("clientId").value)
             : PROVIDED_CLIENT_ID;
           if (!clientId) {
-            setAuthStatus(
-              "Client ID is required before exchanging code.",
-              false,
-            );
-            return;
+            setAuthStatus("Client ID is required before exchanging code.", false); return;
           }
-
           var tenant = getTenant();
           var scope = getScope();
-
           readFormIntoSettings();
-
           currentSettings.graph = currentSettings.graph || {};
           currentSettings.graph.clientId = clientId;
           currentSettings.graph.tenantId = tenant;
@@ -1397,25 +1445,14 @@
             tenantId: tenant,
             scope: scope,
           };
-
           sessionStorage.removeItem(SESSION_VERIFIER_KEY);
           sessionStorage.removeItem(SESSION_STATE_KEY);
-          sessionStorage.setItem(
-            SESSION_DRAFT_KEY,
-            JSON.stringify(currentSettings),
-          );
-
+          sessionStorage.setItem(SESSION_DRAFT_KEY, JSON.stringify(currentSettings));
           updateReturnLink();
           renderAuthStatus();
-
           if (shouldAutoPersistAfterAuth()) {
-            setAuthStatus(
-              "Sign-in complete. Press Save to return to Pebble.",
-              true,
-            );
+            setAuthStatus("Sign-in complete. Press Save to return to Pebble.", true);
           }
-
-          // Clean the URL after callback to avoid re-processing on refresh.
           if (window.history && window.history.replaceState) {
             window.history.replaceState({}, document.title, receiverUri());
           }
@@ -1425,23 +1462,13 @@
           var error = getParam("error");
           var code = getParam("code");
           var expectedState = sessionStorage.getItem(SESSION_STATE_KEY);
-
           if (error) {
-            var desc = getParam("error_description") || error;
-            setAuthStatus("Authentication failed: " + escapeHtml(desc), false);
+            setAuthStatus("Authentication failed: " + escapeHtml(getParam("error_description") || error), false);
             return;
           }
-
-          if (code && expectedState) {
-            stashAuthorizationCodeForPebble(code, expectedState);
-            return;
-          }
-
+          if (code && expectedState) { stashAuthorizationCodeForPebble(code, expectedState); return; }
           if (code && !expectedState) {
-            setAuthStatus(
-              "Missing OAuth session state. Please sign in again.",
-              false,
-            );
+            setAuthStatus("Missing OAuth session state. Please sign in again.", false);
           }
         }
 
@@ -1449,74 +1476,43 @@
           var clientId = isUsingCustomClient()
             ? normalizeCustomClientId(document.getElementById("clientId").value)
             : PROVIDED_CLIENT_ID;
-
           if (isUsingCustomClient() && !clientId) {
-            setAuthStatus(
-              "Enter a valid custom Client ID (GUID) or choose Option 1.",
-              false,
-            );
-            return;
+            setAuthStatus("Enter a valid custom Client ID (GUID) or choose Option 1.", false); return;
           }
-
           if (isUsingCustomClient() && clientId) {
             localStorage.setItem(LOCAL_CUSTOM_CLIENT_ID_KEY, clientId);
             localStorage.removeItem(LEGACY_CLIENT_ID_KEY);
           }
-
           readFormIntoSettings();
-          if (currentSettings.graphAuth) {
-            delete currentSettings.graphAuth;
-          }
-          sessionStorage.setItem(
-            SESSION_DRAFT_KEY,
-            JSON.stringify(currentSettings),
-          );
-
+          if (currentSettings.graphAuth) delete currentSettings.graphAuth;
+          sessionStorage.setItem(SESSION_DRAFT_KEY, JSON.stringify(currentSettings));
           var verifier = randomString(64);
           var state = randomString(32);
-
           sessionStorage.setItem(SESSION_VERIFIER_KEY, verifier);
           sessionStorage.setItem(SESSION_STATE_KEY, state);
-
           makeCodeChallenge(verifier, function (err, challenge, method) {
             if (err || !challenge || !method) {
-              setAuthStatus("Failed to generate PKCE challenge.", false);
-              return;
+              setAuthStatus("Failed to generate PKCE challenge.", false); return;
             }
-
             var authUrl =
-              "https://login.microsoftonline.com/" +
-              encodeURIComponent(getTenant()) +
+              "https://login.microsoftonline.com/" + encodeURIComponent(getTenant()) +
               "/oauth2/v2.0/authorize" +
-              "?client_id=" +
-              encodeURIComponent(clientId) +
+              "?client_id=" + encodeURIComponent(clientId) +
               "&response_type=code" +
-              "&redirect_uri=" +
-              encodeURIComponent(receiverUri()) +
-              "&scope=" +
-              encodeURIComponent(getScope()) +
+              "&redirect_uri=" + encodeURIComponent(receiverUri()) +
+              "&scope=" + encodeURIComponent(getScope()) +
               "&response_mode=query" +
-              "&state=" +
-              encodeURIComponent(state) +
-              "&code_challenge=" +
-              encodeURIComponent(challenge) +
-              "&code_challenge_method=" +
-              encodeURIComponent(method);
-
+              "&state=" + encodeURIComponent(state) +
+              "&code_challenge=" + encodeURIComponent(challenge) +
+              "&code_challenge_method=" + encodeURIComponent(method);
             window.location.href = authUrl;
           });
         }
 
         function saveAndClose() {
           readFormIntoSettings();
-          sessionStorage.setItem(
-            SESSION_DRAFT_KEY,
-            JSON.stringify(currentSettings),
-          );
-
-          var payload = JSON.stringify(currentSettings);
-          window.location.href =
-            "pebblejs://close#" + encodeURIComponent(payload);
+          sessionStorage.setItem(SESSION_DRAFT_KEY, JSON.stringify(currentSettings));
+          window.location.href = "pebblejs://close#" + encodeURIComponent(JSON.stringify(currentSettings));
         }
 
         function cancelAndClose() {
@@ -1524,59 +1520,30 @@
         }
 
         function initUI() {
-          document.getElementById("receiverInfo").textContent =
-            "Add redirect URI: " + receiverUri();
-
-          document
-            .getElementById("addContactButton")
-            .addEventListener("click", function () {
-              addContactRow({});
-            });
-
-          document
-            .getElementById("addCannedButton")
-            .addEventListener("click", function () {
-              addCannedRow("");
-            });
-
-          document
-            .getElementById("authOptionShared")
-            .addEventListener("change", updateCustomClientRow);
-          document
-            .getElementById("authOptionCustom")
-            .addEventListener("change", updateCustomClientRow);
-
-          document
-            .getElementById("clientId")
-            .addEventListener("focus", function () {
-              document.getElementById("authOptionCustom").checked = true;
-              updateCustomClientRow();
-            });
-
-          document
-            .getElementById("clientId")
-            .addEventListener("change", function () {
-              var value = normalizeCustomClientId(this.value);
-              if (value) {
-                this.value = value;
-                localStorage.setItem(LOCAL_CUSTOM_CLIENT_ID_KEY, value);
-                localStorage.removeItem(LEGACY_CLIENT_ID_KEY);
-              } else {
-                this.value = "";
-                localStorage.removeItem(LOCAL_CUSTOM_CLIENT_ID_KEY);
-                localStorage.removeItem(LEGACY_CLIENT_ID_KEY);
-              }
-            });
-
-          document
-            .getElementById("loginButton")
-            .addEventListener("click", beginLogin);
-          document
-            .getElementById("saveButton")
-            .addEventListener("click", saveAndClose);
-          document
-            .getElementById("cancelButton")
-            .addEventListener("click", cancelAndClose);
+          document.getElementById("receiverInfo").textContent = "Add redirect URI: " + receiverUri();
+          document.getElementById("addContactButton").addEventListener("click", function () { addContactRow({}); });
+          document.getElementById("addCannedButton").addEventListener("click", function () { addCannedRow(""); });
+          document.getElementById("authOptionShared").addEventListener("change", updateCustomClientRow);
+          document.getElementById("authOptionCustom").addEventListener("change", updateCustomClientRow);
+          document.getElementById("clientId").addEventListener("focus", function () {
+            document.getElementById("authOptionCustom").checked = true;
+            updateCustomClientRow();
+          });
+          document.getElementById("clientId").addEventListener("change", function () {
+            var value = normalizeCustomClientId(this.value);
+            if (value) {
+              this.value = value;
+              localStorage.setItem(LOCAL_CUSTOM_CLIENT_ID_KEY, value);
+              localStorage.removeItem(LEGACY_CLIENT_ID_KEY);
+            } else {
+              this.value = "";
+              localStorage.removeItem(LOCAL_CUSTOM_CLIENT_ID_KEY);
+              localStorage.removeItem(LEGACY_CLIENT_ID_KEY);
+            }
+          });
+          document.getElementById("loginButton").addEventListener("click", beginLogin);
+          document.getElementById("saveButton").addEventListener("click", saveAndClose);
+          document.getElementById("cancelButton").addEventListener("click", cancelAndClose);
         }
 
         loadSettings();
