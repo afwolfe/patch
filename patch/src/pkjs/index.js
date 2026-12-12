@@ -1063,18 +1063,33 @@ function flushRefreshWaiters(error, accessToken) {
   }
 }
 
-/**
- * @param {number} status
- * @param {string|null} responseText
- * @param {TokenFailureOptions} [options]
- * @returns {TokenError}
- */
-function parseTokenEndpointFailure(status, responseText, options) {
-  var opts = options || {};
-  var parsed = null;
-  var errorCode = '';
-  var errorDescription = '';
+var REAUTH_ERROR_CODES = [
+  'invalid_grant',
+  'interaction_required',
+  'login_required',
+  'invalid_client',
+  'unauthorized_client',
+  'consent_required'
+];
+var RETRYABLE_ERROR_CODES = [
+  'temporarily_unavailable',
+  'server_error',
+  'timeout'
+];
+var SPA_RESTRICTION_MARKERS = [
+  'aadsts9002326',
+  'aadsts90023',
+  'single-page application',
+  'cross-origin requests',
+  'cross-origin token redemption'
+];
 
+/**
+ * @param {string|null} responseText
+ * @returns {{errorCode: string, errorDescription: string}}
+ */
+function parseOAuthErrorBody(responseText) {
+  var parsed = null;
   if (responseText) {
     try {
       parsed = JSON.parse(responseText);
@@ -1083,59 +1098,131 @@ function parseTokenEndpointFailure(status, responseText, options) {
     }
   }
 
-  if (parsed) {
-    errorCode = String(parsed.error || '').toLowerCase();
-    errorDescription = String(parsed.error_description || '');
+  if (!parsed) {
+    return { errorCode: '', errorDescription: '' };
   }
 
-  var normalizedDescription = errorDescription.toLowerCase();
-  var isSpaRefreshRestriction =
-    errorCode === 'invalid_request' &&
-    (normalizedDescription.indexOf('aadsts9002326') !== -1 ||
-      normalizedDescription.indexOf('aadsts90023') !== -1 ||
-      normalizedDescription.indexOf('single-page application') !== -1 ||
-      normalizedDescription.indexOf('cross-origin requests') !== -1 ||
-      normalizedDescription.indexOf('cross-origin token redemption') !== -1);
-  var retryable =
+  return {
+    errorCode: String(parsed.error || '').toLowerCase(),
+    errorDescription: String(parsed.error_description || '')
+  };
+}
+
+/**
+ * @param {string} errorCode
+ * @param {string} normalizedDescription
+ * @returns {boolean}
+ */
+function isSpaRestrictionError(errorCode, normalizedDescription) {
+  if (errorCode !== 'invalid_request') {
+    return false;
+  }
+
+  for (var i = 0; i < SPA_RESTRICTION_MARKERS.length; i++) {
+    if (normalizedDescription.indexOf(SPA_RESTRICTION_MARKERS[i]) !== -1) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * @param {number} status
+ * @param {string} errorCode
+ * @returns {boolean}
+ */
+function isRetryableTokenFailure(status, errorCode) {
+  return (
     status === 0 ||
     status === 408 ||
     status === 429 ||
     status >= 500 ||
-    errorCode === 'temporarily_unavailable' ||
-    errorCode === 'server_error' ||
-    errorCode === 'timeout';
-  var requiresReauth =
+    RETRYABLE_ERROR_CODES.indexOf(errorCode) !== -1
+  );
+}
+
+/**
+ * @param {number} status
+ * @param {string} errorCode
+ * @param {string} normalizedDescription
+ * @param {boolean} isSpaRestriction
+ * @returns {boolean}
+ */
+function requiresReauthForTokenFailure(
+  status,
+  errorCode,
+  normalizedDescription,
+  isSpaRestriction
+) {
+  return (
     status === 401 ||
     status === 403 ||
-    errorCode === 'invalid_grant' ||
-    errorCode === 'interaction_required' ||
-    errorCode === 'login_required' ||
-    errorCode === 'invalid_client' ||
-    errorCode === 'unauthorized_client' ||
-    errorCode === 'consent_required' ||
-    isSpaRefreshRestriction ||
-    (status === 400 && normalizedDescription.indexOf('invalid_grant') !== -1);
+    REAUTH_ERROR_CODES.indexOf(errorCode) !== -1 ||
+    isSpaRestriction ||
+    (status === 400 && normalizedDescription.indexOf('invalid_grant') !== -1)
+  );
+}
 
-  var reauthMessage =
-    opts.reauthMessage || 'Session expired - open settings and sign in again';
-  if (isSpaRefreshRestriction) {
-    reauthMessage =
+/**
+ * @param {TokenFailureOptions} opts
+ * @param {boolean} isSpaRestriction
+ * @returns {string}
+ */
+function resolveReauthMessage(opts, isSpaRestriction) {
+  if (isSpaRestriction) {
+    return (
       opts.spaRestrictionMessage ||
-      'Sign-in blocked by Entra app type - configure the app as Web/native (not SPA-only) and sign in again';
+      'Sign-in blocked by Entra app type - configure the app as Web/native (not SPA-only) and sign in again'
+    );
   }
 
-  if (requiresReauth) {
-    return createTokenError('reauth_required', reauthMessage, {
-      status: status,
-      errorCode: errorCode,
-      errorDescription: errorDescription,
-      isSpaRestriction: isSpaRefreshRestriction,
-      responseText: responseText || '',
-      requiresReauth: true
-    });
+  return (
+    opts.reauthMessage || 'Session expired - open settings and sign in again'
+  );
+}
+
+/**
+ * @param {number} status
+ * @param {string|null} responseText
+ * @param {TokenFailureOptions} [options]
+ * @returns {TokenError}
+ */
+function parseTokenEndpointFailure(status, responseText, options) {
+  var opts = options || {};
+  var body = parseOAuthErrorBody(responseText);
+  var errorCode = body.errorCode;
+  var errorDescription = body.errorDescription;
+  var normalizedDescription = errorDescription.toLowerCase();
+  var isSpaRestriction = isSpaRestrictionError(
+    errorCode,
+    normalizedDescription
+  );
+  var responseTextValue = responseText || '';
+
+  if (
+    requiresReauthForTokenFailure(
+      status,
+      errorCode,
+      normalizedDescription,
+      isSpaRestriction
+    )
+  ) {
+    return createTokenError(
+      'reauth_required',
+      resolveReauthMessage(opts, isSpaRestriction),
+      {
+        status: status,
+        errorCode: errorCode,
+        errorDescription: errorDescription,
+        isSpaRestriction: isSpaRestriction,
+        responseText: responseTextValue,
+        requiresReauth: true
+      }
+    );
   }
 
-  if (retryable) {
+  if (isRetryableTokenFailure(status, errorCode)) {
     return createTokenError(
       opts.retryCode || 'token_retryable',
       opts.retryMessage ||
@@ -1144,7 +1231,7 @@ function parseTokenEndpointFailure(status, responseText, options) {
         status: status,
         errorCode: errorCode,
         errorDescription: errorDescription,
-        responseText: responseText || '',
+        responseText: responseTextValue,
         retryable: true
       }
     );
@@ -1160,7 +1247,7 @@ function parseTokenEndpointFailure(status, responseText, options) {
       status: status,
       errorCode: errorCode,
       errorDescription: errorDescription,
-      responseText: responseText || ''
+      responseText: responseTextValue
     }
   );
 }
