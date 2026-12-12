@@ -130,7 +130,7 @@ function handleAppMessage(e) {
   var s = getSettings();
   var rawMessageText = '';
 
-  console.log('Message metadata: contactIndex=' + index + ', hasVoiceText=' + (!!text) + ', cannedIndex=' + (isCannedSelection ? cannedIndex : 'none'));
+  console.log('Message metadata: contactIndex=' + index + ', hasVoiceText=' + (Boolean(text)) + ', cannedIndex=' + (isCannedSelection ? cannedIndex : 'none'));
 
   // Validation
   if (typeof index !== 'number' || !s.contacts[index]) {
@@ -525,12 +525,12 @@ function getSettingsLogSummary(settings) {
   return JSON.stringify({
     contactsCount: contacts.length,
     cannedMessagesCount: cannedMessages.length,
-    hasTargetEmail: !!s.targetEmail,
-    hasAccessToken: !!graph.accessToken,
-    hasRefreshToken: !!graph.refreshToken,
-    quitAfterSend: !!s.quitAfterSend,
-    allLowercase: !!s.allLowercase,
-    removeTrailingPeriod: !!s.removeTrailingPeriod
+    hasTargetEmail: Boolean(s.targetEmail),
+    hasAccessToken: Boolean(graph.accessToken),
+    hasRefreshToken: Boolean(graph.refreshToken),
+    quitAfterSend: Boolean(s.quitAfterSend),
+    allLowercase: Boolean(s.allLowercase),
+    removeTrailingPeriod: Boolean(s.removeTrailingPeriod)
   });
 }
 
@@ -555,9 +555,9 @@ function getSettings() {
       cannedMessages: normalizeCannedMessages(parsed.cannedMessages),
       graph: normalizeGraphForStorage(parsed.graph),
       targetEmail: String(parsed.targetEmail || ''),
-      quitAfterSend: !!parsed.quitAfterSend,
-      allLowercase: !!parsed.allLowercase,
-      removeTrailingPeriod: !!parsed.removeTrailingPeriod
+      quitAfterSend: Boolean(parsed.quitAfterSend),
+      allLowercase: Boolean(parsed.allLowercase),
+      removeTrailingPeriod: Boolean(parsed.removeTrailingPeriod)
     };
   } catch (e) {
     return {
@@ -579,9 +579,9 @@ function setSettings(s) {
     cannedMessages: normalizeCannedMessages(source.cannedMessages),
     graph: normalizeGraphForStorage(source.graph),
     targetEmail: String(source.targetEmail || ''),
-    quitAfterSend: !!source.quitAfterSend,
-    allLowercase: !!source.allLowercase,
-    removeTrailingPeriod: !!source.removeTrailingPeriod
+    quitAfterSend: Boolean(source.quitAfterSend),
+    allLowercase: Boolean(source.allLowercase),
+    removeTrailingPeriod: Boolean(source.removeTrailingPeriod)
   };
 
   localStorage.setItem('settings', JSON.stringify(normalized));
@@ -752,8 +752,8 @@ function createTokenError(code, message, details) {
   var err = details || {};
   err.code = code;
   err.message = message;
-  err.retryable = !!err.retryable;
-  err.requiresReauth = !!err.requiresReauth;
+  err.retryable = Boolean(err.retryable);
+  err.requiresReauth = Boolean(err.requiresReauth);
   return err;
 }
 
@@ -781,7 +781,7 @@ function getAuthConfig(settings) {
   var graph = (settings && settings.graph) || {};
   var rawClientId = String(graph.clientId || '').trim();
   var normalizedClientId = normalizeClientId(rawClientId);
-  var customClientProvided = !!rawClientId && rawClientId !== OAUTH_CONFIG.clientId;
+  var customClientProvided = Boolean(rawClientId) && rawClientId !== OAUTH_CONFIG.clientId;
   var invalidStoredCustomClient = customClientProvided && rawClientId.toLowerCase() !== normalizedClientId.toLowerCase();
 
   return {
@@ -925,9 +925,9 @@ function buildConfigPageSettingsPayload(settings, authConfig) {
       scope: authConfig.scope
     },
     targetEmail: String(source.targetEmail || ''),
-    quitAfterSend: !!source.quitAfterSend,
-    allLowercase: !!source.allLowercase,
-    removeTrailingPeriod: !!source.removeTrailingPeriod
+    quitAfterSend: Boolean(source.quitAfterSend),
+    allLowercase: Boolean(source.allLowercase),
+    removeTrailingPeriod: Boolean(source.removeTrailingPeriod)
   };
 }
 
@@ -936,7 +936,7 @@ function buildConfigPageUrl(settings, authConfig, options) {
   var authState = typeof opts.authState === 'number' ? opts.authState : getAuthState(settings);
   var autoPersist = typeof opts.autoPersist === 'undefined'
     ? authState === AUTH_STATE_REAUTH_REQUIRED
-    : !!opts.autoPersist;
+    : Boolean(opts.autoPersist);
   var payload = buildConfigPageSettingsPayload(settings, authConfig);
 
   var sep = CONFIG_PAGE_URL.indexOf('?') === -1 ? '?' : '&';
@@ -1031,7 +1031,7 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
           console.log('WARNING: Refresh response did not include a new refresh_token. This may indicate the Entra app is configured as SPA (limited refresh token lifetime).');
         }
 
-        console.log('Token refresh successful. New expires_in=' + (response.expires_in || 'unset') + ', refresh_token_rotated=' + !!newRefreshToken);
+        console.log('Token refresh successful. New expires_in=' + (response.expires_in || 'unset') + ', refresh_token_rotated=' + Boolean(newRefreshToken));
         finish(null, {
           accessToken: response.access_token,
           refreshToken: newRefreshToken || refreshToken,
@@ -1242,7 +1242,7 @@ function ensureValidToken(callback, options) {
   // Check if token is expired or will expire soon.
   var now = Date.now();
   var expiresAt = graph.expiresAt || 0;
-  var shouldRefresh = !!opts.forceRefresh || !graph.accessToken || !expiresAt || (now + TOKEN_REFRESH_BUFFER_MS >= expiresAt);
+  var shouldRefresh = Boolean(opts.forceRefresh) || !graph.accessToken || !expiresAt || (now + TOKEN_REFRESH_BUFFER_MS >= expiresAt);
 
   if (!shouldRefresh) {
     console.log('Token is still valid. Expires in ' + Math.round((expiresAt - now) / 1000) + 's');
@@ -1363,9 +1363,9 @@ function mergePersistedSettingsFromConfigResponse(newSettings) {
       : incoming.cannedMessages),
     graph: normalizeGraphForStorage(existingGraph),
     targetEmail: String(incoming.targetEmail || ''),
-    quitAfterSend: !!incoming.quitAfterSend,
-    allLowercase: !!incoming.allLowercase,
-    removeTrailingPeriod: !!incoming.removeTrailingPeriod
+    quitAfterSend: Boolean(incoming.quitAfterSend),
+    allLowercase: Boolean(incoming.allLowercase),
+    removeTrailingPeriod: Boolean(incoming.removeTrailingPeriod)
   };
 
   merged.graph.clientId = nextClientId;
@@ -1395,9 +1395,9 @@ Pebble.addEventListener('webviewclosed', function(e) {
   if (e.response) {
     try {
       var newSettings = JSON.parse(decodeURIComponent(e.response));
-      newSettings.quitAfterSend = !!newSettings.quitAfterSend;
-      newSettings.allLowercase = !!newSettings.allLowercase;
-      newSettings.removeTrailingPeriod = !!newSettings.removeTrailingPeriod;
+      newSettings.quitAfterSend = Boolean(newSettings.quitAfterSend);
+      newSettings.allLowercase = Boolean(newSettings.allLowercase);
+      newSettings.removeTrailingPeriod = Boolean(newSettings.removeTrailingPeriod);
 
       // Phase 2: Handle logout request from config page
       if (newSettings.logout) {
