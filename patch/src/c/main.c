@@ -78,13 +78,12 @@ static GColor app_primary_color(void) {
 #endif
 }
 
-static GColor app_accent_color(void) {
 #ifdef PBL_COLOR
+// Only color platforms use the accent; monochrome screens draw black or white.
+static GColor app_accent_color(void) {
   return GColorFromRGB(0, 122, 255);
-#else
-  return GColorWhite;
-#endif
 }
+#endif
 
 // Menu highlight background. On monochrome displays the accent color is
 // white, which would match the white highlight text and hide the selection,
@@ -494,7 +493,8 @@ static void sent_modal_window_unload(Window *window) {
 #ifdef PBL_ROUND
 // On round screens, keep modal text away from the curved edges and center the
 // title and message vertically, so longer messages aren't clipped.
-static void draw_round_modal_text(GContext *ctx, GRect bounds, const char *title, const char *message) {
+static void draw_round_modal_text(GContext *ctx, GRect bounds, const char *title,
+                                  const char *message) {
   GFont title_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
   GFont message_font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
   const int16_t inset = bounds.size.w / 8;
@@ -503,10 +503,9 @@ static void draw_round_modal_text(GContext *ctx, GRect bounds, const char *title
   const int16_t gap = 4;
   const int16_t max_message_h = bounds.size.h - (2 * inset) - title_h - gap;
 
-  GSize message_size = graphics_text_layout_get_content_size(message, message_font,
-                                                             GRect(0, 0, width, max_message_h),
-                                                             GTextOverflowModeWordWrap,
-                                                             GTextAlignmentCenter);
+  GSize message_size = graphics_text_layout_get_content_size(
+      message, message_font, GRect(0, 0, width, max_message_h), GTextOverflowModeWordWrap,
+      GTextAlignmentCenter);
   int16_t message_h = message_size.h < max_message_h ? message_size.h : max_message_h;
   int16_t top = (bounds.size.h - (title_h + gap + message_h)) / 2;
 
@@ -863,6 +862,7 @@ static bool send_message_request_to_js(int contact_index, const char *voice_text
   return true;
 }
 
+#ifdef PBL_MICROPHONE
 static void dictation_callback(DictationSession *session, DictationSessionStatus status,
                                char *transcription, void *context) {
   (void)session;
@@ -893,6 +893,7 @@ static void start_dictation(void) {
     dictation_session_start(s_dictation);
   }
 }
+#endif
 
 static void open_canned_window(bool with_dictate) {
   s_canned_with_dictate = with_dictate;
@@ -906,11 +907,34 @@ static void open_canned_window(bool with_dictate) {
   window_stack_push(s_canned_window, true);
 }
 
+// Shared by Select (on watches without a microphone) and long-press, so both
+// paths apply the same reauth, contact, and canned-message checks.
+static void open_canned_menu_for_row(uint16_t row) {
+  if (s_auth_state == AppAuthStateReauthRequired || s_contact_count <= 0) {
+    vibes_short_pulse();
+    return;
+  }
+
+  s_selected_index = row;
+  if (s_canned_count <= 0 || !s_canned_window) {
+    show_notice_modal("No canned messages in settings.");
+    vibes_short_pulse();
+    return;
+  }
+
+  open_canned_window(false);
+}
+
 static void menu_select_click(MenuLayer *menu_layer, MenuIndex *index, void *context) {
   (void)menu_layer;
   (void)context;
   if (s_contact_count == 0)
     return;
+
+#ifndef PBL_MICROPHONE
+  // No microphone (e.g. aplite), so Select opens the canned replies instead of dictation.
+  open_canned_menu_for_row(index->row);
+#else
   s_selected_index = index->row;
 
   // Touch has no long-press, so offer dictation and the canned replies together.
@@ -921,6 +945,7 @@ static void menu_select_click(MenuLayer *menu_layer, MenuIndex *index, void *con
   }
 
   start_dictation();
+#endif
 }
 
 static int canned_row_offset(void) {
@@ -981,7 +1006,9 @@ static void canned_menu_select_click(MenuLayer *menu_layer, MenuIndex *index, vo
   int row = index->row - canned_row_offset();
   if (row < 0) {
     window_stack_pop(false);
+#ifdef PBL_MICROPHONE
     start_dictation();
+#endif
     return;
   }
 
@@ -1005,19 +1032,7 @@ static void menu_select_long_click(MenuLayer *menu_layer, MenuIndex *index, void
   (void)menu_layer;
   (void)context;
 
-  if (s_auth_state == AppAuthStateReauthRequired || s_contact_count <= 0) {
-    vibes_short_pulse();
-    return;
-  }
-
-  s_selected_index = index->row;
-  if (s_canned_count <= 0 || !s_canned_window) {
-    show_notice_modal("No canned messages in settings.");
-    vibes_short_pulse();
-    return;
-  }
-
-  open_canned_window(false);
+  open_canned_menu_for_row(index->row);
 }
 
 static void canned_window_load(Window *window) {
