@@ -53,6 +53,16 @@
         },
         "reason": "To sign in to Microsoft and send your messages by email",
         "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "afwolfe.github.io"
+          ]
+        },
+        "reason": "To load the hosted configuration page",
+        "required": true
       }
     ],
     "messageKeys": [
