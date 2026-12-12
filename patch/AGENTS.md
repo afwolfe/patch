@@ -1,244 +1,45 @@
-# AGENTS.md - Pebble Voice-to-Email Messaging System
+# AGENTS.md
 
-## Overview
+Patch is a Pebble watch app (C) with a PebbleKit JS companion. The watch records a voice message and the companion sends it as an email through Microsoft Graph. An iOS Shortcut monitors that email and sends the SMS.
 
-This Pebble smartwatch application is a critical component in a larger workflow that enables text messaging from iOS devices where native text messaging support is not available or feasible. The app converts voice input from the watch into structured emails that are intercepted and processed by an iOS Shortcut to send actual text messages.
+Run all commands from this directory (`patch/`). The git root is one level up and also holds `../config-page/`, `../docs/`, `../tf/`, and `../.github/`.
 
-## System Architecture
+## Layout
 
-### Components
+- `src/c/main.c`: watch UI, dictation, AppMessage handlers.
+- `src/pkjs/index.js`: companion. Settings, OAuth token handling, Graph `sendMail`. Single file, ES5.
+- `types/pebble.d.ts`: ambient types for the companion.
+- `package.json` `pebble` block: UUID, target platforms, permissions, message keys, resources. `wscript` is the SDK build entry.
+- `resources/`: images and PDC referenced from `pebble.resources`.
+- `build/`: generated. Never edit.
+- `OAUTH_SETUP.md`: self-host Entra setup and troubleshooting. Read it before touching OAuth.
+- `../config-page/`: hosted settings and OAuth receiver (Vite, React). Separate `package.json`.
 
-1. **Pebble Watch App (C)** - `src/c/main.c`
-   - Displays contact list via menu interface
-   - Captures voice input using Pebble's dictation API
-   - Sends contact selection and transcribed text to companion JavaScript
+## Commands
 
-2. **Pebble JavaScript Companion (PebbleKit JS)** - `src/pkjs/index.js`
-   - Manages contact storage and configuration
-   - Opens hosted OAuth/config page and consumes returned settings JSON
-   - Redeems OAuth authorization codes and refresh tokens directly in PKJS
-   - Integrates with Microsoft Graph API for email sending
-   - Formats voice messages into structured JSON for iOS processing
+- Root checks: `npm run check` (lint, typecheck, Prettier, clang-format). Run before committing. CI does not run these.
+- Fix formatting: `npm run format`.
+- Build the watch app: Pebble SDK build from this directory.
+- Config page, from `../config-page/`: `npm ci`, then `npm run lint`, `npm test`, `npm run build`. CI runs these on push and pull request.
 
-3. **Hosted OAuth Receiver (GitHub Pages)** - `../config-page/` (built to GitHub Pages)
-   - Handles Microsoft OAuth Authorization Code + PKCE flow
-   - Receives callback and packages `code` + PKCE verifier metadata for PKJS
-   - Returns settings payload to Pebble via `pebblejs://close#...`
+## Contracts To Keep In Sync
 
-4. **iOS Shortcut (External Component)**
-   - Monitors incoming emails from the Pebble app
-   - Parses structured JSON payload from email body
-   - Converts email to actual SMS/text message via iOS APIs
+Change these as a set. A mismatch fails silently on the watch, the phone, or the iOS Shortcut.
 
-## Workflow Process
+- **AppMessage keys.** Defined in three places with matching indices: `KEY_*` in `src/c/main.c`, `var KEY_*` in `src/pkjs/index.js`, and `pebble.messageKeys` in `package.json`. Adding a key means editing all three.
+- **Email payload.** `sendEmailWithToken` in `src/pkjs/index.js` sets subject `NEW TEXT MESSAGE` and a JSON body `{message, recipient, name}`. The iOS Shortcut parses this exact shape. Changing the subject or keys breaks the Shortcut.
+- **OAuth redirect.** The Pages URL must match in four places: `OAUTH_CONFIG.redirectUri` and `CONFIG_PAGE_URL` in `src/pkjs/index.js`, `REDIRECT_URI` in `../config-page/src/lib/oauth.ts`, `base` in `../config-page/vite.config.ts`, and `redirect_uri` in `../tf/variables.tf`. The Entra app registration must match too. Trailing slash included.
+- **Phone permissions.** `usesPermissions` in `package.json` lists the domains the companion may reach: `login.microsoftonline.com`, `graph.microsoft.com`, and the Pages host. Add a domain here before the companion calls it.
 
-### 1. Voice Input Capture
+## Constraints
 
-```
-User selects contact → Voice dictation starts → Text transcription → Send to JS companion
-```
+- **PKJS is ES5.** ESLint sets `ecmaVersion: 5` for `src/pkjs/`. Use `var`, `function`, and string concatenation. Omit `'use strict'`.
+- **Lint rules.** ESLint requires JSDoc on exported functions, caps complexity at 12 and nesting at 4, and forbids shadowed names. Run `npm run lint` with zero warnings.
+- **Targets.** Build for `basalt`, `chalk`, `diorite`, `emery`. Guard platform differences with `PBL_COLOR` or `PBL_TOUCH`.
+- **Secrets and content.** Never log access tokens, refresh tokens, authorization codes, PKCE verifiers, or message text. Log metadata only. Existing logs say "content redacted" for this reason.
+- **Payloads.** Keep AppMessage payloads compact. Validate inbound data in both C and PKJS.
+- **Formatting scope.** Prettier ignores `*.md` (`.prettierignore`), so Markdown is not checked. C uses clang-format with a 100-column limit.
 
-### 2. Email Processing
+## Pebble SDK Reference
 
-```
-JS formats message → Microsoft Graph API call → Email sent → iOS Shortcut triggered
-```
-
-### 3. SMS Delivery
-
-```
-iOS Shortcut receives email → Parses JSON → Sends SMS → Final delivery
-```
-
-## Technical Implementation
-
-### Message Structure
-
-The application sends emails with a specific structure that the iOS Shortcut recognizes:
-
-**Subject:** `NEW TEXT MESSAGE`
-
-**Body (JSON):**
-
-```json
-{
-  "message": "Transcribed voice message text",
-  "recipient": "+15551234567 or person@example.com",
-  "name": "Contact Name"
-}
-```
-
-### Contact Management
-
-- Contacts can be configured dynamically via the watch configuration interface
-- Contacts are stored with name and phone number
-- Only contact names are displayed on the watch; phone numbers are handled by the iOS Shortcut
-
-### Authentication
-
-- Uses Microsoft Graph OAuth 2.0 authorization code grant flow
-- Uses PKCE from a hosted config page (GitHub Pages)
-- PKJS performs automatic token refresh when tokens expire
-- Tokens are securely managed with expiration tracking
-- Implements CSRF protection with state parameters
-
-## Configuration Requirements
-
-### Pebble App Configuration
-
-1. **Microsoft Graph OAuth 2.0**
-   - Azure AD app registration with Mail.Send permissions
-   - OAuth authorization code grant flow
-   - Redirect URI to hosted config page on the Web and public client platforms (not SPA for this flow)
-   - Automatic token refresh capability in PKJS
-   - Required scopes: `Mail.Send`, `offline_access`
-
-2. **Target Email Address**
-   - Email address monitored by the iOS Shortcut
-   - Typically the user's own email address
-
-3. **Contacts**
-   - Contact Name (displayed on watch)
-   - Phone Number (used by iOS Shortcut)
-
-### OAuth Setup Requirements
-
-1. **Azure App Registration**
-   - Register app in Azure Portal
-   - Configure a **Web** redirect URI to the hosted config page URL
-   - Grant Mail.Send and offline_access permissions
-   - Enable public client flows
-   - Note Client ID and Tenant ID
-
-2. **Production Deployment**
-   - Deploy `config-page/` to GitHub Pages (`.github/workflows/pages.yml`) (or equivalent static HTTPS host)
-   - Use the same hosted URL in Azure redirect URI and PKJS `CONFIG_PAGE_URL`
-   - Hosted page returns callback payload; PKJS handles token exchange/refresh (no backend required)
-   - Auth callback payload is returned to Pebble through `pebblejs://close#...`
-
-### iOS Shortcut Configuration
-
-The iOS Shortcut (not included in this repository) should:
-
-1. Monitor for emails with subject "NEW TEXT MESSAGE"
-2. Parse JSON from email body
-3. Extract recipient and message
-4. Match recipient name to phone number
-5. Send SMS using iOS native messaging APIs
-
-## Error Handling
-
-### Watch-Side Errors
-
-- Invalid contact selection
-- Empty voice transcription
-- Communication failures with JavaScript companion
-
-### JavaScript-Side Errors
-
-- Microsoft Graph OAuth authentication failures
-- Token expiration, code redemption, and refresh failures
-- Network connectivity issues
-- Invalid email formatting
-- Missing configuration parameters
-- OAuth callback validation errors
-- Hosted config page mismatch errors (redirect URI mismatch, wrong pages URL)
-
-### User Feedback
-
-- Vibration patterns for success/failure
-- Status messages displayed on watch
-- Detailed logging for debugging
-
-## Development Notes
-
-### Build Requirements
-
-- Pebble SDK 3.0+
-- Support for all Pebble platforms (Aplite, Basalt, Chalk, Diorite, Emery)
-- PebbleKit JavaScript for companion app functionality
-
-### API Dependencies
-
-- Microsoft Graph API v1.0 (Mail.Send)
-- Microsoft OAuth 2.0 authorization endpoints
-- Pebble Dictation API
-- Pebble App Message API
-
-### Security Considerations
-
-- OAuth 2.0 with CSRF protection via state parameters
-- Automatic token refresh to minimize exposure
-- No client secrets stored (public client flow)
-- Access tokens stored locally on phone with expiration tracking
-- Email transmission over encrypted HTTPS connections
-- No sensitive data stored on watch hardware
-
-## Usage Instructions
-
-### Initial Setup
-
-1. **Register Azure App** (see OAUTH_SETUP.md)
-   - Create app registration in Azure Portal
-   - Configure OAuth permissions and redirect URI
-   - Update OAuth configuration in code with hosted config/receiver URL
-2. **Deploy Hosted Config Page**
-   - Deploy `config-page/` to GitHub Pages
-   - Verify the same URL is used as Azure redirect URI
-3. Install app on Pebble watch
-4. Complete OAuth sign-in flow via configuration page
-5. Set target email address
-6. Add contact names and phone numbers
-7. Set up corresponding iOS Shortcut
-
-### Daily Usage
-
-1. Open app on Pebble watch
-2. Select contact from menu
-3. Speak message when prompted
-4. Confirm successful send via watch feedback
-5. iOS Shortcut automatically processes email and sends SMS
-
-## Limitations
-
-- Requires active internet connection on paired phone
-- Dependent on Microsoft Graph API availability
-- Voice recognition accuracy varies with environment
-- Requires iOS device with Shortcuts app for SMS conversion
-
-## Future Enhancements
-
-- Alternative email providers (Gmail API, etc.)
-- Direct SMS sending (platform permitting)
-- Message history and retry functionality
-- Better offline handling and queuing
-
-## Troubleshooting
-
-### Common Issues
-
-1. **"Authentication failed"** - Complete OAuth sign-in via configuration page
-2. **"Token expired"** - App will automatically refresh; re-sign in if needed
-3. **"AADSTS9002326"** - Verify redirect URI is on the Web and public client platforms (not SPA)
-4. **"Network error"** - Check phone internet connectivity
-5. **"Invalid contact"** - Verify contact list configuration
-6. **"Email failed"** - Check Microsoft Graph API limits and permissions
-7. **"OAuth callback failed"** - Verify redirect URI configuration in Azure
-
-### Debugging
-
-- Enable verbose logging in JavaScript console
-- Monitor OAuth flow in browser developer tools
-- Test Microsoft Graph API access independently
-- Verify Azure app registration configuration
-- Check iOS Shortcut email monitoring
-
-## Integration Points
-
-This application is designed to integrate with:
-
-- **iOS Shortcuts App** - For email-to-SMS conversion
-- **Microsoft Graph API** - For email sending
-- **Pebble Companion Apps** - For configuration and communication
-
-The modular design allows for future integration with other platforms and messaging services while maintaining the core voice-to-message functionality.
+For Pebble C APIs, PebbleKit JS, AppMessage, or resource questions, follow `../.github/skills/pebble-agentic-development/SKILL.md`. It indexes the official docs at `https://developer.repebble.com/llms.txt`.

@@ -22,5 +22,5 @@ The hosted page receives OAuth callbacks, returns callback payload/settings to P
 
 ## Client Model
 
-- Default: the shared Entra client ID `b9260194-8028-48ae-8907-e30182eda409`.
+- Default: the shared Entra client ID `fd6f938f-3758-4752-9a2e-37842d63cce0`.
 - Optional: paste your own Entra app client ID under **Advanced** on the config page. See `patch/OAUTH_SETUP.md`.

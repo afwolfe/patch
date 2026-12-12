@@ -60,7 +60,7 @@ Important:
 - Do not add the URI to the **Single-page application** platform. PKJS redeems the code, so SPA is not needed.
 - Redirect URI must match exactly (including trailing slash/path).
 
-Terraform alternative: `tf/` provisions this registration. See `tf/README.md`.
+Terraform alternative: `../tf/` provisions this registration. See `../tf/README.md`.
 
 ### 3. Configure Microsoft Graph Permissions
 
@@ -80,26 +80,16 @@ In **Authentication** > **Advanced settings**:
 
 ## Code Configuration
 
-Update `src/pkjs/index.js`:
+Update `OAUTH_CONFIG` in `patch/src/pkjs/index.js`:
 
-```javascript
-var OAUTH_CONFIG = {
-  clientId: "b9260194-8028-48ae-8907-e30182eda409",
-  tenantId: "common",
-  redirectUri: "https://mattnovelli.github.io/patch/",
-  scope: "https://graph.microsoft.com/Mail.Send offline_access",
-  responseType: "code",
-  responseMode: "query",
-};
-
-var CONFIG_PAGE_URL = OAUTH_CONFIG.redirectUri;
-```
+- `redirectUri` must equal the GitHub Pages URL from Step 1 (exact match, trailing slash included). `CONFIG_PAGE_URL` derives from it.
+- `clientId` must equal the Entra app's client ID (Step 2, or the `client_id` output of `../tf/`).
+- `tenantId` is `common` unless the app is single-tenant.
 
 Notes:
 
-- `CONFIG_PAGE_URL` should point to the hosted GitHub Pages URL for the `config-page/` build.
-- The same URL should be in Azure Redirect URI.
-- The hosted page defaults to the shared client ID above.
+- The same URL must be in the Azure Redirect URI.
+- The hosted page defaults to `SHARED_CLIENT_ID` in `config-page/src/lib/oauth.ts`.
 - The hosted page includes an expandable **Bring your own Entra app** section with a self-host tutorial and custom Client ID input.
 
 ## Runtime Flow (Current Implementation)
@@ -145,7 +135,7 @@ Important:
 3. `Token exchange failed`
    - Verify Client ID and tenant.
    - Confirm `Mail.Send` and `offline_access` are granted.
-   - Check that the hosted page URL in Azure matches `receiverUri()` shown by the page.
+   - Check that the hosted page URL in Azure matches `REDIRECT_URI` in `config-page/src/lib/oauth.ts`.
    - Ensure the redirect URI is on the **Web** and public client platforms.
 
 4. `AADSTS9002326` / cross-origin token redemption errors

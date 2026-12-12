@@ -1,4 +1,4 @@
-<img style="max-height:5em" src="docs\img\patch-header.svg" />
+<img style="max-height:5em" src="docs/img/patch-header.svg" />
 
 ## Voice-to-Text Messaging for Pebble on iOS
 

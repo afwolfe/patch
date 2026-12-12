@@ -21,7 +21,7 @@ description: "Workflow skill for agentic Pebble smartwatch app development. Use 
    - Watch app C: `patch/src/c/**`
    - Phone companion JS: `patch/src/pkjs/**`
    - Build config/resources: `patch/package.json`, `patch/wscript`, `patch/resources/**`
-   - Hosted config/OAuth UI (if used): `docs/**`
+   - Hosted config/OAuth UI: `config-page/**` (repo root, sibling of `patch/`)
 3. Keep watch/phone message keys synchronized in source.
 4. Prefer compact AppMessage payloads and explicit validation for inbound data.
 5. Never log tokens, secrets, or raw user message content.

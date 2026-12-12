@@ -1,6 +1,6 @@
 // Microsoft identity platform, authorization code + PKCE. The page only obtains the code; PKJS
 // redeems it. Behavior mirrors the old docs/index.html.
-export const SHARED_CLIENT_ID = 'b9260194-8028-48ae-8907-e30182eda409'
+export const SHARED_CLIENT_ID = 'fd6f938f-3758-4752-9a2e-37842d63cce0'
 export const DEFAULT_TENANT = 'common'
 export const DEFAULT_SCOPE = 'https://graph.microsoft.com/Mail.Send offline_access'
 // Registered with Entra and hard-coded in PKJS (OAUTH_CONFIG.redirectUri). Never derive it from location.

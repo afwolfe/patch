@@ -3,13 +3,13 @@
   "author": "Matthew Novelli",
   "version": "1.1.0",
   "description": "Patch is a Pebble voice-to-message relay app that enables iOS users to send text messages through a frankly insane workaround.",
-  "homepage": "https://mattnovelli.github.io/patch/",
+  "homepage": "https://afwolfe.github.io/patch/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mattnovelli/patch.git"
+    "url": "https://github.com/afwolfe/patch.git"
   },
   "bugs": {
-    "url": "https://github.com/mattnovelli/patch/issues"
+    "url": "https://github.com/afwolfe/patch/issues"
   },
   "keywords": [
     "patch",

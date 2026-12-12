@@ -18,7 +18,7 @@ Take `client_id` from the output and enter it under **Custom Entra client ID** o
 
 - **Web and mobile/desktop** (`redirect_uri`): the production path. The URI is registered on both platforms, matching the verified working registration (see `patch/OAUTH_SETUP.md`).
 - **SPA** (`spa_redirect_uris`): optional extra URIs, default the Vite dev server `http://localhost:5173/patch/`. PKJS does not need this platform. Entra rejects the same URI on both platforms.
-- `fallback_public_client_enabled = true` is the "Allow public client flows" switch. No client secret is created.
+- `fallback_public_client_enabled = true` in `main.tf` sets "Allow public client flows". It is not a variable. No client secret is created.
 
 ## Notes
 
