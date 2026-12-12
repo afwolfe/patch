@@ -13,6 +13,7 @@ import { Page, Row, Stack } from '@/components/Page'
 import { SortableList } from '@/components/SortableList'
 import { useAuth } from '@/hooks-auth'
 import { launch } from '@/lib/boot'
+import { visibleErrors } from '@/lib/last-errors'
 import { REDIRECT_URI } from '@/lib/oauth'
 import {
   MAX_CANNED, MAX_CANNED_LEN, buildPayload, closeUrl, rowErrors, type CannedRow, type ContactRow, type Draft, type Settings,
@@ -43,10 +44,12 @@ function insertAt<T>(list: T[], index: number, item: T): T[] {
   return next
 }
 
-function StatusStrip({ signedIn, pending, error, onSignIn }: {
+function StatusStrip({ signedIn, pending, error, lastAuthError, lastSendError, onSignIn }: {
   signedIn: boolean
   pending: boolean
   error: string | null
+  lastAuthError: string | null
+  lastSendError: string | null
   onSignIn: () => void
 }) {
   const ok = pending || signedIn
@@ -71,6 +74,8 @@ function StatusStrip({ signedIn, pending, error, onSignIn }: {
             {error}
           </p>
         )}
+        {lastAuthError && <p className="break-words text-sm text-danger">Last error: {lastAuthError}</p>}
+        {lastSendError && <p className="break-words text-sm text-danger">Last send error: {lastSendError}</p>}
         <Button variant={ok ? 'outline' : 'primary'} onClick={onSignIn}>
           <LogIn className="size-5" aria-hidden />
           {ok ? 'Sign in again' : 'Sign in with Microsoft'}
@@ -99,6 +104,11 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
   const pending = !!graphAuth?.code
   const payload = () => buildPayload(draft, graph, null)
   const auth = useAuth(payload)
+  const shownErrors = visibleErrors({
+    signedIn: launch.authState === 1,
+    authError: launch.authError,
+    sendError: launch.sendError,
+  })
 
   const baseline = useMemo(() => JSON.stringify(buildPayload(toDraft(launch.settings), graph, null)), [graph])
   const errors = rowErrors(draft.contacts)
@@ -141,7 +151,14 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
         </div>
       }
     >
-      <StatusStrip signedIn={launch.authState === 1} pending={pending} error={auth.error} onSignIn={auth.signIn} />
+      <StatusStrip
+        signedIn={launch.authState === 1}
+        pending={pending}
+        error={auth.error}
+        lastAuthError={shownErrors.auth}
+        lastSendError={shownErrors.send}
+        onSignIn={auth.signIn}
+      />
 
       <Section title="Contacts">
         <Card>
