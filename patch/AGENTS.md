@@ -89,7 +89,7 @@ The application sends emails with a specific structure that the iOS Shortcut rec
 1. **Microsoft Graph OAuth 2.0**
    - Azure AD app registration with Mail.Send permissions
    - OAuth authorization code grant flow
-   - Web redirect URI to hosted config page (not SPA for this flow)
+   - Redirect URI to hosted config page on the Web and public client platforms (not SPA for this flow)
    - Automatic token refresh capability in PKJS
    - Required scopes: `Mail.Send`, `offline_access`
 
@@ -219,7 +219,7 @@ The iOS Shortcut (not included in this repository) should:
 
 1. **"Authentication failed"** - Complete OAuth sign-in via configuration page
 2. **"Token expired"** - App will automatically refresh; re-sign in if needed
-3. **"AADSTS9002326"** - Verify redirect URI is configured as Web (not SPA)
+3. **"AADSTS9002326"** - Verify redirect URI is on the Web and public client platforms (not SPA)
 4. **"Network error"** - Check phone internet connectivity
 5. **"Invalid contact"** - Verify contact list configuration
 6. **"Email failed"** - Check Microsoft Graph API limits and permissions

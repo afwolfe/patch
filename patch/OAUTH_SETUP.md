@@ -56,8 +56,11 @@ This URL becomes your OAuth redirect URI and Pebble config URL.
 
 Important:
 
-- Use **Web**, not SPA, for this architecture.
+- Register the URI on **both** the **Web** and **Mobile and desktop applications** (public client) platforms. This matches the verified working registration.
+- Do not add the URI to the **Single-page application** platform. PKJS redeems the code, so SPA is not needed.
 - Redirect URI must match exactly (including trailing slash/path).
+
+Terraform alternative: `tf/` provisions this registration. See `tf/README.md`.
 
 ### 3. Configure Microsoft Graph Permissions
 
@@ -120,8 +123,7 @@ Notes:
 
 Important:
 
-- Do not configure this app as SPA if you want long-lived silent refresh in PKJS.
-- Keep redirect URI as Web and public client flows enabled for this client.
+- Keep the redirect URI on the Web and public client platforms, with public client flows enabled.
 
 ## Testing
 
@@ -144,11 +146,11 @@ Important:
    - Verify Client ID and tenant.
    - Confirm `Mail.Send` and `offline_access` are granted.
    - Check that the hosted page URL in Azure matches `receiverUri()` shown by the page.
-   - Ensure redirect platform is **Web** (not SPA).
+   - Ensure the redirect URI is on the **Web** and public client platforms.
 
 4. `AADSTS9002326` / cross-origin token redemption errors
-   - This typically means the app was configured as SPA for this flow.
-   - Move the redirect URI to **Web** platform and keep public client flows enabled.
+   - Check that the redirect URI is on the **Web** and public client platforms, not the SPA platform.
+   - Keep public client flows enabled.
 
 5. OAuth returns but Pebble does not save settings
    - Ensure the hosted page returns with `pebblejs://close#...`.
