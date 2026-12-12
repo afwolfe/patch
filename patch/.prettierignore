@@ -1,0 +1,8 @@
+build
+node_modules
+.claude
+.cursor
+*.md
+package-lock.json
+skills-lock.json
+wscript
