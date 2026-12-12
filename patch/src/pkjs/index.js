@@ -197,23 +197,33 @@ function handleAppMessage(e) {
   statusMsg[KEY_STATUS] = 'Authenticating...';
   Pebble.sendAppMessage(statusMsg);
 
-  // Ensure we have a valid token before sending
-  ensureValidToken(function(error, accessToken) {
-    if (error) {
-      console.log('ERROR: Token validation failed: ' + JSON.stringify(error));
-      var msg = {};
-      msg[KEY_ERROR] = getTokenErrorMessage(error);
-      Pebble.sendAppMessage(msg);
+  // Ensure we have a valid token before sending. If Graph still rejects the
+  // token (revoked early, clock skew), force one refresh and retry before
+  // telling the user to sign in again.
+  function attemptSend(forceRefresh) {
+    ensureValidToken(function(error, accessToken) {
+      if (error) {
+        console.log('ERROR: Token validation failed: ' + JSON.stringify(error));
+        var msg = {};
+        msg[KEY_ERROR] = getTokenErrorMessage(error);
+        Pebble.sendAppMessage(msg);
 
-      if (error.requiresReauth) {
-        sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
+        if (error.requiresReauth) {
+          sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
+        }
+        return;
       }
-      return;
-    }
 
-    console.log('Token validated successfully, proceeding with email send');
-    sendEmailWithToken(accessToken, contact, outgoingMessageText, s.targetEmail);
-  });
+      console.log('Token validated successfully, proceeding with email send');
+      var onUnauthorized = forceRefresh ? null : function() {
+        console.log('Graph returned 401; forcing token refresh and retrying once');
+        attemptSend(true);
+      };
+      sendEmailWithToken(accessToken, contact, outgoingMessageText, s.targetEmail, onUnauthorized);
+    }, { forceRefresh: forceRefresh });
+  }
+
+  attemptSend(false);
 }
 
 function formatOutgoingMessageText(messageText, settings) {
@@ -228,7 +238,7 @@ function formatOutgoingMessageText(messageText, settings) {
 }
 
 // Separate function to handle the actual email sending
-function sendEmailWithToken(accessToken, contact, messageText, targetEmail) {
+function sendEmailWithToken(accessToken, contact, messageText, targetEmail, onUnauthorized) {
   console.log('Sending email with validated token...');
 
   // Create the JSON object for iOS Shortcut processing.
@@ -263,13 +273,13 @@ function sendEmailWithToken(accessToken, contact, messageText, targetEmail) {
 
   // Try modern fetch first, fallback to XMLHttpRequest
   if (typeof fetch === 'function') {
-    sendEmailWithFetch(accessToken, body, contact);
+    sendEmailWithFetch(accessToken, body, contact, onUnauthorized);
   } else {
-    sendEmailWithXHR(accessToken, body, contact);
+    sendEmailWithXHR(accessToken, body, contact, onUnauthorized);
   }
 }
 
-function sendEmailWithFetch(accessToken, body, contact) {
+function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
   console.log('Using fetch API for email sending...');
 
   var timeoutPromise = new Promise(function(resolve, reject) {
@@ -310,11 +320,11 @@ function sendEmailWithFetch(accessToken, body, contact) {
       Pebble.sendAppMessage(msg);
     })
     .catch(function(err) {
-      handleEmailError(err, contact);
+      handleEmailError(err, contact, onUnauthorized);
     });
 }
 
-function sendEmailWithXHR(accessToken, body, contact) {
+function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
   console.log('Using XMLHttpRequest for email sending...');
 
   var xhr = new XMLHttpRequest();
@@ -332,7 +342,7 @@ function sendEmailWithXHR(accessToken, body, contact) {
       } else {
         console.log('Email XHR error: ' + xhr.responseText);
         var error = new Error('HTTP ' + xhr.status + ': ' + xhr.responseText);
-        handleEmailError(error, contact);
+        handleEmailError(error, contact, onUnauthorized);
       }
     }
   };
@@ -355,20 +365,28 @@ function sendEmailWithXHR(accessToken, body, contact) {
   xhr.send(JSON.stringify(body));
 }
 
-function handleEmailError(err, contact) {
+function handleEmailError(err, contact, onUnauthorized) {
   console.log('ERROR: Email sending failed');
   console.log('Error details: ' + err);
 
   var errorMsg = String(err && err.message || err);
-  if (errorMsg.includes('401') || errorMsg.includes('unauthorized')) {
+  var lowerMsg = errorMsg.toLowerCase();
+  var isUnauthorized = errorMsg.indexOf('HTTP 401') === 0 || lowerMsg.indexOf('unauthorized') !== -1;
+
+  if (isUnauthorized && typeof onUnauthorized === 'function') {
+    onUnauthorized();
+    return;
+  }
+
+  if (isUnauthorized) {
     errorMsg = 'Access token expired - please sign in again';
-  } else if (errorMsg.includes('403') || errorMsg.includes('forbidden')) {
+  } else if (lowerMsg.indexOf('403') !== -1 || lowerMsg.indexOf('forbidden') !== -1) {
     errorMsg = 'Permission denied - check token permissions';
-  } else if (errorMsg.includes('400')) {
+  } else if (lowerMsg.indexOf('400') !== -1) {
     errorMsg = 'Invalid email format';
-  } else if (errorMsg.includes('timeout')) {
+  } else if (lowerMsg.indexOf('timeout') !== -1) {
     errorMsg = 'Request timed out - check connection';
-  } else if (errorMsg.includes('network') || errorMsg.includes('fetch')) {
+  } else if (lowerMsg.indexOf('network') !== -1 || lowerMsg.indexOf('fetch') !== -1) {
     errorMsg = 'Network error - check connection';
   } else {
     errorMsg = 'Email sending failed: ' + errorMsg;
@@ -1189,7 +1207,8 @@ function redeemAuthorizationCodeWithRetry(authPayload, callback) {
 }
 
 // Check if token needs refresh and refresh if necessary
-function ensureValidToken(callback) {
+function ensureValidToken(callback, options) {
+  var opts = options || {};
   var settings = getSettings();
   var authConfig = getAuthConfig(settings);
   var graph = settings.graph || {};
@@ -1211,7 +1230,7 @@ function ensureValidToken(callback) {
   // Check if token is expired or will expire soon.
   var now = Date.now();
   var expiresAt = graph.expiresAt || 0;
-  var shouldRefresh = !graph.accessToken || !expiresAt || (now + TOKEN_REFRESH_BUFFER_MS >= expiresAt);
+  var shouldRefresh = !!opts.forceRefresh || !graph.accessToken || !expiresAt || (now + TOKEN_REFRESH_BUFFER_MS >= expiresAt);
 
   if (!shouldRefresh) {
     console.log('Token is still valid. Expires in ' + Math.round((expiresAt - now) / 1000) + 's');
