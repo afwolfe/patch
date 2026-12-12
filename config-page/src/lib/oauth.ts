@@ -1,5 +1,5 @@
 // Microsoft identity platform, authorization code + PKCE. The page only obtains the code; PKJS
-// redeems it. Behavior mirrors the old docs/index.html.
+// redeems it.
 export const SHARED_CLIENT_ID = 'fd6f938f-3758-4752-9a2e-37842d63cce0'
 export const DEFAULT_TENANT = 'common'
 export const DEFAULT_SCOPE = 'https://graph.microsoft.com/Mail.Send offline_access'
@@ -26,7 +26,7 @@ function toBase64Url(bytes: Uint8Array): string {
 }
 
 export async function makeCodeChallenge(verifier: string): Promise<{ challenge: string; method: 'S256' | 'plain' }> {
-  // shortcut: plain fallback for contexts without SubtleCrypto, as the old page had.
+  // Plain fallback for contexts without SubtleCrypto.
   if (!crypto.subtle) return { challenge: verifier, method: 'plain' }
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   return { challenge: toBase64Url(new Uint8Array(digest)), method: 'S256' }

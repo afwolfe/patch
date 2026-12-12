@@ -28,7 +28,7 @@ function parseJson(raw: string | null): Settings | null {
 
 const q = new URLSearchParams(location.search)
 
-// The phone's settings win over a leftover draft, as in the old page.
+// The phone's settings win over a leftover draft.
 const fromQuery = parseJson(q.get('settings'))
 const fromDraft = fromQuery ? null : parseJson(sessionStorage.getItem(KEY_DRAFT))
 const base: Settings = fromQuery ??

@@ -16,7 +16,7 @@ npm run build                # dist/, served under /patch/
 
 - Initial values come from the query as PKJS sends them: `settings=<JSON>`, `client_id`, `tenant`, `scope`, `auth_state` (1 = signed in). Try `?auth_state=1&settings=%7B%22contacts%22%3A%5B%7B%22name%22%3A%22Eric%22%2C%22phone%22%3A%222178675309%22%7D%5D%7D`.
 - The style sheet is at `#/kit` in the dev server only. `?theme=light|dark` overrides the theme there. Production follows `prefers-color-scheme`.
-- Tokens: `src/theme.css`, sources in `docs/design-tokens.md`.
+- Tokens: `src/theme.css`.
 
 ## Sign-in
 
