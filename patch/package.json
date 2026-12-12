@@ -66,10 +66,23 @@
         "name": "Internet",
         "parameters": {
           "domains": [
+            "microsoftonline.com",
+            "msftauth.net",
+            "msauth.net",
+            "live.com"
+          ]
+        },
+        "reason": "To sign in to your Microsoft account",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
             "afwolfe.github.io"
           ]
         },
-        "reason": "To load the hosted configuration page",
+        "reason": "To load Patch's settings page",
         "required": true
       }
     ],
