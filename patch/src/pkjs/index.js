@@ -96,6 +96,7 @@ var CONTACT_EMOJI_ALLOWED_CODES = [
   '1F64F',
   '1F4A9'
 ];
+/** @type {{[key: string]: boolean}} */
 var CONTACT_EMOJI_LOOKUP = {};
 
 for (
@@ -112,8 +113,23 @@ var TOKEN_REFRESH_MAX_ATTEMPTS = 3;
 var TOKEN_REFRESH_BASE_RETRY_MS = 1200;
 var DEBUG_HEARTBEAT_STORAGE_KEY = 'patch_pkjs_debug_heartbeat';
 
-var s_refreshInFlight = false;
+/**
+ * @typedef {{code: string, message: string, retryable: boolean, requiresReauth: boolean, status?: number, errorCode?: string, errorDescription?: string, isSpaRestriction?: boolean, responseText?: string}} TokenError
+ * @typedef {{accessToken: string, refreshToken: string, expiresIn: number, tokenType: string, scope: string, clientId: string, tenantId: string, redirectUri: string, expiresAt: number}} GraphSettings
+ * @typedef {Partial<GraphSettings>} TokenData
+ * @typedef {{name: string, phone: string, emoji: string}} Contact
+ * @typedef {{contacts: Contact[], cannedMessages: string[], graph: GraphSettings, targetEmail: string, quitAfterSend: boolean, allLowercase: boolean, removeTrailingPeriod: boolean}} Settings
+ * @typedef {{clientId: string, tenantId: string, redirectUri: string, scope: string, hasInvalidClientId: boolean}} AuthConfig
+ * @typedef {{code: string, codeVerifier: string, redirectUri: string, state: string, clientId: string, tenantId: string, scope: string}} GraphAuthPayload
+ * @typedef {{[key: string]: string|number|boolean}} AppMessage
+ * @typedef {function(?TokenError, (string|null)=): void} TokenCallback
+ * @typedef {function(?TokenError, (TokenData|null)=): void} TokenDataCallback
+ * @typedef {{reauthMessage?: string, spaRestrictionMessage?: string, retryCode?: string, retryMessage?: string, failureCode?: string, failureMessagePrefix?: string}} TokenFailureOptions
+ */
+
+/** @type {Array<TokenCallback>} */
 var s_refreshWaiters = [];
+var s_refreshInFlight = false;
 
 Pebble.addEventListener('appmessage', function (e) {
   console.debug(
@@ -124,6 +140,9 @@ Pebble.addEventListener('appmessage', function (e) {
 });
 
 // Function to handle app messages
+/**
+ * @param {PebbleEvent} e
+ */
 function handleAppMessage(e) {
   console.log('=== MESSAGE HANDLER TRIGGERED ===');
 
@@ -147,6 +166,7 @@ function handleAppMessage(e) {
   // Validation
   if (typeof index !== 'number' || !s.contacts[index]) {
     console.log('ERROR: Invalid contact index');
+    /** @type {AppMessage} */
     var msg = {};
     msg[KEY_ERROR] = 'Invalid contact selected';
     Pebble.sendAppMessage(msg);
@@ -160,6 +180,7 @@ function handleAppMessage(e) {
       !s.cannedMessages[cannedIndex]
     ) {
       console.log('ERROR: Invalid canned message selection');
+      /** @type {AppMessage} */
       var cannedMsg = {};
       cannedMsg[KEY_ERROR] = 'Invalid canned message selected';
       Pebble.sendAppMessage(cannedMsg);
@@ -169,6 +190,7 @@ function handleAppMessage(e) {
     rawMessageText = String(s.cannedMessages[cannedIndex] || '');
     if (!rawMessageText.length) {
       console.log('ERROR: Empty canned message text');
+      /** @type {AppMessage} */
       var emptyCannedMsg = {};
       emptyCannedMsg[KEY_ERROR] = 'Selected canned message is empty';
       Pebble.sendAppMessage(emptyCannedMsg);
@@ -177,6 +199,7 @@ function handleAppMessage(e) {
   } else {
     if (!text || !text.length) {
       console.log('ERROR: Empty voice message');
+      /** @type {AppMessage} */
       var voiceMsg = {};
       voiceMsg[KEY_ERROR] = 'No voice message recorded';
       Pebble.sendAppMessage(voiceMsg);
@@ -188,6 +211,7 @@ function handleAppMessage(e) {
 
   if (!s.graph || (!s.graph.accessToken && !s.graph.refreshToken)) {
     console.log('ERROR: Missing access token');
+    /** @type {AppMessage} */
     var missingTokenMsg = {};
     missingTokenMsg[KEY_ERROR] = 'Missing access token - please sign in';
     Pebble.sendAppMessage(missingTokenMsg);
@@ -197,6 +221,7 @@ function handleAppMessage(e) {
 
   if (!s.targetEmail) {
     console.log('ERROR: Missing target email');
+    /** @type {AppMessage} */
     var targetEmailMsg = {};
     targetEmailMsg[KEY_ERROR] = 'Missing target email - check settings';
     Pebble.sendAppMessage(targetEmailMsg);
@@ -214,6 +239,7 @@ function handleAppMessage(e) {
   );
 
   // Send status update to watch
+  /** @type {AppMessage} */
   var statusMsg = {};
   statusMsg[KEY_STATUS] = 'Authenticating...';
   Pebble.sendAppMessage(statusMsg);
@@ -221,6 +247,9 @@ function handleAppMessage(e) {
   // Ensure we have a valid token before sending. If Graph still rejects the
   // token (revoked early, clock skew), force one refresh and retry before
   // telling the user to sign in again.
+  /**
+   * @param {boolean} forceRefresh
+   */
   function attemptSend(forceRefresh) {
     ensureValidToken(
       function (error, accessToken) {
@@ -228,6 +257,7 @@ function handleAppMessage(e) {
           console.log(
             'ERROR: Token validation failed: ' + JSON.stringify(error)
           );
+          /** @type {AppMessage} */
           var tokenErrorMsg = {};
           tokenErrorMsg[KEY_ERROR] = getTokenErrorMessage(error);
           Pebble.sendAppMessage(tokenErrorMsg);
@@ -248,7 +278,7 @@ function handleAppMessage(e) {
               attemptSend(true);
             };
         sendEmailWithToken(
-          accessToken,
+          /** @type {string} */ (accessToken),
           contact,
           outgoingMessageText,
           s.targetEmail,
@@ -262,6 +292,11 @@ function handleAppMessage(e) {
   attemptSend(false);
 }
 
+/**
+ * @param {string} messageText
+ * @param {?Settings} settings
+ * @returns {string}
+ */
 function formatOutgoingMessageText(messageText, settings) {
   var text = String(messageText || '');
   if (settings && settings.removeTrailingPeriod) {
@@ -274,6 +309,13 @@ function formatOutgoingMessageText(messageText, settings) {
 }
 
 // Separate function to handle the actual email sending
+/**
+ * @param {string} accessToken
+ * @param {Contact} contact
+ * @param {string} messageText
+ * @param {string} targetEmail
+ * @param {?function(): void} onUnauthorized
+ */
 function sendEmailWithToken(
   accessToken,
   contact,
@@ -305,6 +347,7 @@ function sendEmailWithToken(
   };
 
   // Update status
+  /** @type {AppMessage} */
   var statusMsg = {};
   statusMsg[KEY_STATUS] = 'Sending email...';
   Pebble.sendAppMessage(statusMsg);
@@ -321,6 +364,12 @@ function sendEmailWithToken(
   }
 }
 
+/**
+ * @param {string} accessToken
+ * @param {object} body
+ * @param {Contact} contact
+ * @param {?function(): void} onUnauthorized
+ */
 function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
   console.log('Using fetch API for email sending...');
 
@@ -359,6 +408,7 @@ function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
   Promise.race([fetchPromise, timeoutPromise])
     .then(function () {
       console.log('Email sending completed successfully!');
+      /** @type {AppMessage} */
       var msg = {};
       msg[KEY_STATUS] = 'Email sent to ' + contact.name + '!';
       Pebble.sendAppMessage(msg);
@@ -368,6 +418,12 @@ function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
     });
 }
 
+/**
+ * @param {string} accessToken
+ * @param {object} body
+ * @param {Contact} contact
+ * @param {?function(): void} onUnauthorized
+ */
 function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
   console.log('Using XMLHttpRequest for email sending...');
 
@@ -380,6 +436,7 @@ function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
 
       if (xhr.status === 202 || xhr.status === 200) {
         console.log('SUCCESS: Email sent successfully via XHR');
+        /** @type {AppMessage} */
         var msg = {};
         msg[KEY_STATUS] = 'Email sent to ' + contact.name + '!';
         Pebble.sendAppMessage(msg);
@@ -409,6 +466,11 @@ function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
   xhr.send(JSON.stringify(body));
 }
 
+/**
+ * @param {Error} err
+ * @param {Contact} contact
+ * @param {?function(): void} [onUnauthorized]
+ */
 function handleEmailError(err, contact, onUnauthorized) {
   console.log('ERROR: Email sending failed');
   console.log('Error details: ' + err);
@@ -444,6 +506,8 @@ function handleEmailError(err, contact, onUnauthorized) {
     errorMsg = 'Email sending failed: ' + errorMsg;
   }
 
+  /** @type {AppMessage} */
+
   var msg = {};
   msg[KEY_ERROR] = errorMsg;
   Pebble.sendAppMessage(msg);
@@ -459,6 +523,10 @@ function handleEmailError(err, contact, onUnauthorized) {
 // Remove Clay completely - use traditional Pebble configuration
 
 // Settings functions
+/**
+ * @param {string|undefined} code
+ * @returns {string}
+ */
 function normalizeEmojiCode(code) {
   var v = String(code || '')
     .trim()
@@ -470,6 +538,10 @@ function normalizeEmojiCode(code) {
   return CONTACT_EMOJI_LOOKUP[v] ? v : '';
 }
 
+/**
+ * @param {string} code
+ * @returns {string}
+ */
 function emojiCharFromCode(code) {
   var normalized = normalizeEmojiCode(code);
   if (!normalized) {
@@ -487,6 +559,10 @@ function emojiCharFromCode(code) {
   }
 }
 
+/**
+ * @param {Partial<Contact>|null|undefined} contact
+ * @returns {Contact}
+ */
 function normalizeContact(contact) {
   var c = contact || {};
   return {
@@ -496,6 +572,10 @@ function normalizeContact(contact) {
   };
 }
 
+/**
+ * @param {unknown} contacts
+ * @returns {Contact[]}
+ */
 function normalizeContacts(contacts) {
   var list = Array.isArray(contacts) ? contacts : [];
   var normalized = [];
@@ -510,6 +590,10 @@ function normalizeContacts(contacts) {
   return normalized;
 }
 
+/**
+ * @param {unknown} messages
+ * @returns {string[]}
+ */
 function normalizeCannedMessages(messages) {
   var list = Array.isArray(messages) ? messages : [];
   var normalized = [];
@@ -538,6 +622,10 @@ function normalizeCannedMessages(messages) {
   return normalized;
 }
 
+/**
+ * @param {string} messageText
+ * @returns {string}
+ */
 function toCannedLabel(messageText) {
   var label = String(messageText || '').trim();
   if (label.length <= CANNED_LABEL_MAX_CHARS) {
@@ -552,6 +640,10 @@ function toCannedLabel(messageText) {
   return label.slice(0, trimmedLength).trim() + '...';
 }
 
+/**
+ * @param {unknown} cannedMessages
+ * @returns {string}
+ */
 function buildCannedLabelsPayload(cannedMessages) {
   var list = normalizeCannedMessages(cannedMessages);
   return list
@@ -561,6 +653,10 @@ function buildCannedLabelsPayload(cannedMessages) {
     .join('\n');
 }
 
+/**
+ * @param {Partial<GraphSettings>|null|undefined} graph
+ * @returns {GraphSettings}
+ */
 function normalizeGraphForStorage(graph) {
   var g = graph || {};
 
@@ -577,9 +673,13 @@ function normalizeGraphForStorage(graph) {
   };
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} settings
+ * @returns {string}
+ */
 function getSettingsLogSummary(settings) {
   var s = settings || {};
-  var graph = s.graph || {};
+  var graph = s.graph || /** @type {Partial<GraphSettings>} */ ({});
   var contacts = Array.isArray(s.contacts) ? s.contacts : [];
   var cannedMessages = Array.isArray(s.cannedMessages) ? s.cannedMessages : [];
 
@@ -595,6 +695,10 @@ function getSettingsLogSummary(settings) {
   });
 }
 
+/**
+ * @param {Partial<Contact>|null|undefined} contact
+ * @returns {string}
+ */
 function getContactDisplayName(contact) {
   var c = normalizeContact(contact);
   if (!c.name) {
@@ -607,9 +711,12 @@ function getContactDisplayName(contact) {
   return emojiChar ? emojiChar + ' ' + c.name : c.name;
 }
 
+/**
+ * @returns {Settings}
+ */
 function getSettings() {
   try {
-    var parsed = JSON.parse(localStorage.getItem('settings')) || {};
+    var parsed = JSON.parse(String(localStorage.getItem('settings'))) || {};
 
     return {
       contacts: normalizeContacts(parsed.contacts),
@@ -633,6 +740,9 @@ function getSettings() {
   }
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} s
+ */
 function setSettings(s) {
   var source = s || {};
   var normalized = {
@@ -648,9 +758,13 @@ function setSettings(s) {
   localStorage.setItem('settings', JSON.stringify(normalized));
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} settings
+ * @returns {number}
+ */
 function getAuthState(settings) {
   var s = settings || getSettings();
-  var graph = s.graph || {};
+  var graph = s.graph || /** @type {Partial<GraphSettings>} */ ({});
   var authConfig = getAuthConfig(s);
 
   if (authConfig.hasInvalidClientId) {
@@ -668,9 +782,13 @@ function getAuthState(settings) {
   return AUTH_STATE_OK;
 }
 
+/**
+ * @param {number} [authState]
+ */
 function sendAuthStateToWatch(authState) {
   var state =
     typeof authState === 'number' ? authState : getAuthState(getSettings());
+  /** @type {AppMessage} */
   var msg = {};
   msg[KEY_AUTH_STATE] = state;
 
@@ -706,6 +824,7 @@ function sendContactsToWatch() {
       ', authState=' +
       authState
   );
+  /** @type {AppMessage} */
   var msg = {};
   msg[KEY_CONTACT_NAMES] = names;
   msg[KEY_QUIT_AFTER_SEND] = s.quitAfterSend ? 1 : 0;
@@ -728,6 +847,8 @@ function sendCannedMessagesToWatch() {
     'Sending canned labels to watch: count=' +
       normalizeCannedMessages(s.cannedMessages).length
   );
+
+  /** @type {AppMessage} */
 
   var msg = {};
   msg[KEY_CANNED_LABELS] = labels;
@@ -755,7 +876,7 @@ Pebble.addEventListener('ready', function () {
   // Proactive token refresh: if token is near expiry or expired, attempt refresh now
   // rather than waiting until the next send attempt.
   var settings = getSettings();
-  var graph = settings.graph || {};
+  var graph = settings.graph || /** @type {Partial<GraphSettings>} */ ({});
   if (graph.refreshToken && graph.expiresAt) {
     var now = Date.now();
     if (now + TOKEN_REFRESH_BUFFER_MS >= graph.expiresAt) {
@@ -803,6 +924,10 @@ var OAUTH_CONFIG = {
 // This page should handle OAuth and return settings via pebblejs://close#<json>
 var CONFIG_PAGE_URL = OAUTH_CONFIG.redirectUri;
 
+/**
+ * @param {string|undefined} clientId
+ * @returns {string}
+ */
 function normalizeClientId(clientId) {
   var v = String(clientId || '').trim();
   if (!v || v === OAUTH_CONFIG.clientId || /^YOUR_/i.test(v)) {
@@ -814,6 +939,10 @@ function normalizeClientId(clientId) {
   return guidPattern.test(v) ? v : OAUTH_CONFIG.clientId;
 }
 
+/**
+ * @param {string|undefined} tenantId
+ * @returns {string}
+ */
 function normalizeTenantId(tenantId) {
   var v = String(tenantId || '').trim();
   if (!v || /^YOUR_/i.test(v)) {
@@ -826,6 +955,10 @@ function normalizeTenantId(tenantId) {
 // Microsoft's token response lists granted scopes without offline_access. If that
 // list is reused as the request scope, later refreshes and re-sign-ins stop asking
 // for offline_access and the refresh token can be lost, so never request it as-is.
+/**
+ * @param {string|undefined} scope
+ * @returns {string}
+ */
 function normalizeScope(scope) {
   var v = String(scope || '').trim();
   if (!/(^|\s)offline_access(\s|$)/i.test(v) || !/mail\.send/i.test(v)) {
@@ -835,8 +968,14 @@ function normalizeScope(scope) {
   return v;
 }
 
+/**
+ * @param {string} code
+ * @param {string} message
+ * @param {Partial<TokenError>} [details]
+ * @returns {TokenError}
+ */
 function createTokenError(code, message, details) {
-  var err = details || {};
+  var err = /** @type {TokenError} */ (details || {});
   err.code = code;
   err.message = message;
   err.retryable = Boolean(err.retryable);
@@ -844,6 +983,10 @@ function createTokenError(code, message, details) {
   return err;
 }
 
+/**
+ * @param {TokenError|string|null|undefined} error
+ * @returns {string}
+ */
 function getTokenErrorMessage(error) {
   if (!error) {
     return 'Authentication failed - please sign in again';
@@ -864,8 +1007,13 @@ function getTokenErrorMessage(error) {
   return error.message || 'Authentication failed - please sign in again';
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} settings
+ * @returns {AuthConfig}
+ */
 function getAuthConfig(settings) {
-  var graph = (settings && settings.graph) || {};
+  var graph =
+    (settings && settings.graph) || /** @type {Partial<GraphSettings>} */ ({});
   var rawClientId = String(graph.clientId || '').trim();
   var normalizedClientId = normalizeClientId(rawClientId);
   var customClientProvided =
@@ -883,14 +1031,24 @@ function getAuthConfig(settings) {
   };
 }
 
+/**
+ * @param {XMLHttpRequest} xhr
+ */
 function setTokenRequestHeaders(xhr) {
   xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
 }
 
+/**
+ * @param {TokenCallback} callback
+ */
 function queueRefreshWaiter(callback) {
   s_refreshWaiters.push(callback);
 }
 
+/**
+ * @param {TokenError|null} error
+ * @param {string|null|undefined} accessToken
+ */
 function flushRefreshWaiters(error, accessToken) {
   var waiters = s_refreshWaiters.slice();
   s_refreshWaiters = [];
@@ -905,6 +1063,12 @@ function flushRefreshWaiters(error, accessToken) {
   }
 }
 
+/**
+ * @param {number} status
+ * @param {string|null} responseText
+ * @param {TokenFailureOptions} [options]
+ * @returns {TokenError}
+ */
 function parseTokenEndpointFailure(status, responseText, options) {
   var opts = options || {};
   var parsed = null;
@@ -1001,6 +1165,11 @@ function parseTokenEndpointFailure(status, responseText, options) {
   );
 }
 
+/**
+ * @param {number} status
+ * @param {string|null} responseText
+ * @returns {TokenError}
+ */
 function parseRefreshFailure(status, responseText) {
   return parseTokenEndpointFailure(status, responseText, {
     reauthMessage: 'Session expired - open settings and sign in again',
@@ -1014,6 +1183,11 @@ function parseRefreshFailure(status, responseText) {
   });
 }
 
+/**
+ * @param {number} status
+ * @param {string|null} responseText
+ * @returns {TokenError}
+ */
 function parseCodeRedeemFailure(status, responseText) {
   return parseTokenEndpointFailure(status, responseText, {
     reauthMessage:
@@ -1028,10 +1202,19 @@ function parseCodeRedeemFailure(status, responseText) {
   });
 }
 
+/**
+ * @param {number} attemptNumber
+ * @returns {number}
+ */
 function getRefreshRetryDelayMs(attemptNumber) {
   return TOKEN_REFRESH_BASE_RETRY_MS * Math.pow(2, attemptNumber - 1);
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} settings
+ * @param {AuthConfig} authConfig
+ * @returns {object}
+ */
 function buildConfigPageSettingsPayload(settings, authConfig) {
   var source = settings || {};
   return {
@@ -1050,6 +1233,12 @@ function buildConfigPageSettingsPayload(settings, authConfig) {
   };
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} settings
+ * @param {AuthConfig} authConfig
+ * @param {{authState?: number, autoPersist?: boolean}} [options]
+ * @returns {string}
+ */
 function buildConfigPageUrl(settings, authConfig, options) {
   var opts = options || {};
   var authState =
@@ -1076,9 +1265,16 @@ function buildConfigPageUrl(settings, authConfig, options) {
   return CONFIG_PAGE_URL + sep + parts.join('&');
 }
 
+/**
+ * @param {Settings|null} settings
+ * @param {TokenData} tokenData
+ * @param {Partial<AuthConfig>} [authConfig]
+ * @returns {Settings}
+ */
 function applyTokenDataToSettings(settings, tokenData, authConfig) {
   var sourceSettings = settings || getSettings();
-  var sourceGraph = sourceSettings.graph || {};
+  var sourceGraph =
+    sourceSettings.graph || /** @type {Partial<GraphSettings>} */ ({});
   var cfg = authConfig || {};
   var expiresIn = Number(tokenData.expiresIn || sourceGraph.expiresIn || 0);
   var expiresAt = Number(tokenData.expiresAt || 0);
@@ -1120,6 +1316,11 @@ function applyTokenDataToSettings(settings, tokenData, authConfig) {
 }
 
 // Refresh access token using refresh token
+/**
+ * @param {AuthConfig} authConfig
+ * @param {string} refreshToken
+ * @param {TokenDataCallback} callback
+ */
 function refreshAccessToken(authConfig, refreshToken, callback) {
   console.log('Refreshing access token...');
   console.log(
@@ -1143,6 +1344,10 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
   var xhr = new XMLHttpRequest();
   var completed = false;
 
+  /**
+   * @param {TokenError|null} error
+   * @param {TokenData|null} [tokenData]
+   */
   function finish(error, tokenData) {
     if (completed) {
       return;
@@ -1253,7 +1458,15 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
   xhr.send(body);
 }
 
+/**
+ * @param {AuthConfig} authConfig
+ * @param {string} refreshToken
+ * @param {TokenDataCallback} callback
+ */
 function refreshAccessTokenWithRetry(authConfig, refreshToken, callback) {
+  /**
+   * @param {number} attemptNumber
+   */
   function runAttempt(attemptNumber) {
     console.log(
       'Token refresh attempt ' +
@@ -1292,6 +1505,10 @@ function refreshAccessTokenWithRetry(authConfig, refreshToken, callback) {
   runAttempt(1);
 }
 
+/**
+ * @param {GraphAuthPayload} authPayload
+ * @param {TokenDataCallback} callback
+ */
 function redeemAuthorizationCode(authPayload, callback) {
   console.log('Redeeming authorization code in PKJS runtime...');
   console.log(
@@ -1317,6 +1534,10 @@ function redeemAuthorizationCode(authPayload, callback) {
   var xhr = new XMLHttpRequest();
   var completed = false;
 
+  /**
+   * @param {TokenError|null} error
+   * @param {TokenData|null} [tokenData]
+   */
   function finish(error, tokenData) {
     if (completed) {
       return;
@@ -1412,7 +1633,14 @@ function redeemAuthorizationCode(authPayload, callback) {
   xhr.send(body);
 }
 
+/**
+ * @param {GraphAuthPayload} authPayload
+ * @param {TokenDataCallback} callback
+ */
 function redeemAuthorizationCodeWithRetry(authPayload, callback) {
+  /**
+   * @param {number} attemptNumber
+   */
   function runAttempt(attemptNumber) {
     console.log(
       'Authorization code redemption attempt ' +
@@ -1452,11 +1680,15 @@ function redeemAuthorizationCodeWithRetry(authPayload, callback) {
 }
 
 // Check if token needs refresh and refresh if necessary
+/**
+ * @param {TokenCallback} callback
+ * @param {{forceRefresh?: boolean}} [options]
+ */
 function ensureValidToken(callback, options) {
   var opts = options || {};
   var settings = getSettings();
   var authConfig = getAuthConfig(settings);
-  var graph = settings.graph || {};
+  var graph = settings.graph || /** @type {Partial<GraphSettings>} */ ({});
 
   if (!graph.accessToken && !graph.refreshToken) {
     callback(
@@ -1552,7 +1784,8 @@ function ensureValidToken(callback, options) {
       }
 
       // Validate the new token has a meaningful future expiry
-      var newExpiresAt = tokens.expiresAt || 0;
+      var refreshed = /** @type {TokenData} */ (tokens);
+      var newExpiresAt = refreshed.expiresAt || 0;
       var minAcceptableExpiry = Date.now() + 5 * 60 * 1000; // 5 minutes from now
       if (newExpiresAt && newExpiresAt < minAcceptableExpiry) {
         console.log(
@@ -1565,13 +1798,13 @@ function ensureValidToken(callback, options) {
       var latestSettings = getSettings();
       var mergedSettings = applyTokenDataToSettings(
         latestSettings,
-        tokens,
+        refreshed,
         authConfig
       );
       setSettings(mergedSettings);
 
       sendAuthStateToWatch(AUTH_STATE_OK);
-      flushRefreshWaiters(null, tokens.accessToken);
+      flushRefreshWaiters(null, refreshed.accessToken);
     }
   );
 }
@@ -1590,13 +1823,18 @@ Pebble.addEventListener('showConfiguration', function () {
   Pebble.openURL(configURL);
 });
 
+/**
+ * @param {(Partial<Settings> & {graphAuth?: Partial<GraphAuthPayload>})|null|undefined} settings
+ * @returns {GraphAuthPayload|null}
+ */
 function extractGraphAuthPayloadFromSettings(settings) {
   var payload = settings && settings.graphAuth;
   if (!payload || typeof payload !== 'object') {
     return null;
   }
 
-  var sourceGraph = (settings && settings.graph) || {};
+  var sourceGraph =
+    (settings && settings.graph) || /** @type {Partial<GraphSettings>} */ ({});
   var code = String(payload.code || '').trim();
   var codeVerifier = String(payload.codeVerifier || '').trim();
   var redirectUri = String(payload.redirectUri || '').trim();
@@ -1616,11 +1854,17 @@ function extractGraphAuthPayloadFromSettings(settings) {
   };
 }
 
+/**
+ * @param {Partial<Settings>|null|undefined} newSettings
+ * @returns {Settings}
+ */
 function mergePersistedSettingsFromConfigResponse(newSettings) {
   var incoming = newSettings || {};
   var existing = getSettings();
-  var existingGraph = existing.graph || {};
-  var incomingGraph = incoming.graph || {};
+  var existingGraph =
+    existing.graph || /** @type {Partial<GraphSettings>} */ ({});
+  var incomingGraph =
+    incoming.graph || /** @type {Partial<GraphSettings>} */ ({});
 
   var nextClientId = normalizeClientId(
     incomingGraph.clientId || existingGraph.clientId
@@ -1683,7 +1927,9 @@ Pebble.addEventListener('webviewclosed', function (e) {
   console.log('=== Configuration closed ===');
   console.log('Response received: ' + (e.response ? 'yes' : 'no'));
 
+  /** @type {Settings|null} */
   var parsedSettings = null;
+  /** @type {GraphAuthPayload|null} */
   var authPayload = null;
 
   if (e.response) {
@@ -1717,6 +1963,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
         sendCannedMessagesToWatch();
         sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
 
+        /** @type {AppMessage} */
+
         var statusMsg = {};
         statusMsg[KEY_STATUS] = 'Signed out';
         Pebble.sendAppMessage(statusMsg);
@@ -1746,7 +1994,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
     return;
   }
 
-  redeemAuthorizationCodeWithRetry(authPayload, function (error, tokens) {
+  var redeemPayload = authPayload;
+  redeemAuthorizationCodeWithRetry(redeemPayload, function (error, tokens) {
     if (error) {
       console.log(
         'Authorization code redemption failed: ' + JSON.stringify(error)
@@ -1756,6 +2005,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
         sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
       }
 
+      /** @type {AppMessage} */
+
       var errorMsg = {};
       errorMsg[KEY_ERROR] = getTokenErrorMessage(error);
       Pebble.sendAppMessage(errorMsg);
@@ -1764,18 +2015,20 @@ Pebble.addEventListener('webviewclosed', function (e) {
 
     var latestSettings = parsedSettings || getSettings();
     var authConfig = {
-      clientId: authPayload.clientId,
-      tenantId: authPayload.tenantId,
-      scope: authPayload.scope
+      clientId: redeemPayload.clientId,
+      tenantId: redeemPayload.tenantId,
+      scope: redeemPayload.scope
     };
     var signedInSettings = applyTokenDataToSettings(
       latestSettings,
-      tokens,
+      /** @type {TokenData} */ (tokens),
       authConfig
     );
     setSettings(signedInSettings);
 
     sendAuthStateToWatch(AUTH_STATE_OK);
+
+    /** @type {AppMessage} */
 
     var signInCompleteMsg = {};
     signInCompleteMsg[KEY_STATUS] = 'Sign-in complete';

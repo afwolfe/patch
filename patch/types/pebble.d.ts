@@ -15,5 +15,10 @@ declare const Pebble: {
   getActiveWatchInfo(): { platform: string; model: string; firmware: any };
 };
 
+// ES2015 API guarded by a typeof check at its call site; the es5 lib omits it.
+interface StringConstructor {
+  fromCodePoint(...codePoints: number[]): string;
+}
+
 declare function require(id: string): any;
 declare const module: { exports: any };
