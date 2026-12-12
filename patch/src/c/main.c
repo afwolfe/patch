@@ -3,9 +3,9 @@
 #include <ctype.h>
 
 #define KEY_CONTACT_INDEX 0
-#define KEY_VOICE_TEXT    1
-#define KEY_ERROR         2
-#define KEY_STATUS        3
+#define KEY_VOICE_TEXT 1
+#define KEY_ERROR 2
+#define KEY_STATUS 3
 #define KEY_CONTACT_NAMES 4
 #define KEY_QUIT_AFTER_SEND 5
 #define KEY_AUTH_STATE 6
@@ -286,24 +286,18 @@ static void empty_state_layer_update_proc(Layer *layer, GContext *ctx) {
   graphics_fill_circle(ctx, GPoint(icon.origin.x + 13, y3), 2);
 
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx,
-                     show_reauth ? "Re-auth Required" : "Get Started",
+  graphics_draw_text(ctx, show_reauth ? "Re-auth Required" : "Get Started",
                      fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
                      GRect(8, icon.origin.y + icon.size.h + 10, bounds.size.w - 16, 28),
-                     GTextOverflowModeTrailingEllipsis,
-                     GTextAlignmentCenter,
-                     NULL);
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 
   graphics_context_set_text_color(ctx, GColorLightGray);
   graphics_draw_text(ctx,
-                     show_reauth
-                       ? "Open Patch settings on your phone and sign in to Outlook."
-                       : "Open settings in the Pebble app to add contacts.",
+                     show_reauth ? "Open Patch settings on your phone and sign in to Outlook."
+                                 : "Open settings in the Pebble app to add contacts.",
                      fonts_get_system_font(FONT_KEY_GOTHIC_18),
                      GRect(10, icon.origin.y + icon.size.h + 38, bounds.size.w - 20, 70),
-                     GTextOverflowModeWordWrap,
-                     GTextAlignmentCenter,
-                     NULL);
+                     GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 }
 
 static void maybe_quit_after_send(void) {
@@ -325,17 +319,14 @@ static void sent_modal_layer_update_proc(Layer *layer, GContext *ctx) {
 
   if (!s_sent_sequence) {
     graphics_context_set_text_color(ctx, GColorWhite);
-    graphics_draw_text(ctx,
-                       "Sent",
-                       fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
+    graphics_draw_text(ctx, "Sent", fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
                        GRect(0, (bounds.size.h / 2) - 24, bounds.size.w, 32),
-                       GTextOverflowModeTrailingEllipsis,
-                       GTextAlignmentCenter,
-                       NULL);
+                       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
     return;
   }
 
-  GDrawCommandFrame *frame = gdraw_command_sequence_get_frame_by_index(s_sent_sequence, s_sent_anim_frame);
+  GDrawCommandFrame *frame =
+      gdraw_command_sequence_get_frame_by_index(s_sent_sequence, s_sent_anim_frame);
   if (!frame) {
     return;
   }
@@ -346,13 +337,9 @@ static void sent_modal_layer_update_proc(Layer *layer, GContext *ctx) {
   gdraw_command_frame_draw(ctx, s_sent_sequence, frame, origin);
 
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx,
-                     "Sent",
-                     fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
+  graphics_draw_text(ctx, "Sent", fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
                      GRect(0, bounds.size.h - 50, bounds.size.w, 30),
-                     GTextOverflowModeTrailingEllipsis,
-                     GTextAlignmentCenter,
-                     NULL);
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
 
 static void cancel_sent_modal_timers(void) {
@@ -369,7 +356,8 @@ static void cancel_sent_modal_timers(void) {
 
 static void sent_modal_begin_animation(void) {
   if (!s_sent_modal_layer || !s_sent_sequence) {
-    s_sent_modal_hide_timer = app_timer_register(SENT_FALLBACK_HOLD_MS, sent_animation_hide_cb, NULL);
+    s_sent_modal_hide_timer =
+        app_timer_register(SENT_FALLBACK_HOLD_MS, sent_animation_hide_cb, NULL);
     return;
   }
 
@@ -378,7 +366,8 @@ static void sent_modal_begin_animation(void) {
   const int num_frames = gdraw_command_sequence_get_num_frames(s_sent_sequence);
   if (num_frames <= 0) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Sent sequence has no frames");
-    s_sent_modal_hide_timer = app_timer_register(SENT_FALLBACK_HOLD_MS, sent_animation_hide_cb, NULL);
+    s_sent_modal_hide_timer =
+        app_timer_register(SENT_FALLBACK_HOLD_MS, sent_animation_hide_cb, NULL);
     return;
   }
 
@@ -388,7 +377,8 @@ static void sent_modal_begin_animation(void) {
 
   if (num_frames == 1) {
     s_sent_animating = false;
-    s_sent_modal_hide_timer = app_timer_register(SENT_ANIM_END_HOLD_MS, sent_animation_hide_cb, NULL);
+    s_sent_modal_hide_timer =
+        app_timer_register(SENT_ANIM_END_HOLD_MS, sent_animation_hide_cb, NULL);
     return;
   }
 
@@ -417,7 +407,8 @@ static void sent_animation_timer_cb(void *context) {
     s_sent_anim_frame = num_frames - 1;
     s_sent_anim_timer = NULL;
     layer_mark_dirty(s_sent_modal_layer);
-    s_sent_modal_hide_timer = app_timer_register(SENT_ANIM_END_HOLD_MS, sent_animation_hide_cb, NULL);
+    s_sent_modal_hide_timer =
+        app_timer_register(SENT_ANIM_END_HOLD_MS, sent_animation_hide_cb, NULL);
     return;
   }
 
@@ -507,21 +498,13 @@ static void error_modal_layer_update_proc(Layer *layer, GContext *ctx) {
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx,
-                     "Send Failed",
-                     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(6, 14, bounds.size.w - 12, 34),
-                     GTextOverflowModeTrailingEllipsis,
-                     GTextAlignmentCenter,
-                     NULL);
+  graphics_draw_text(ctx, "Send Failed", fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(6, 14, bounds.size.w - 12, 34), GTextOverflowModeTrailingEllipsis,
+                     GTextAlignmentCenter, NULL);
 
-  graphics_draw_text(ctx,
-                     s_error_modal_message,
-                     fonts_get_system_font(FONT_KEY_GOTHIC_18),
+  graphics_draw_text(ctx, s_error_modal_message, fonts_get_system_font(FONT_KEY_GOTHIC_18),
                      GRect(10, 54, bounds.size.w - 20, bounds.size.h - 78),
-                     GTextOverflowModeWordWrap,
-                     GTextAlignmentCenter,
-                     NULL);
+                     GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 }
 
 static void error_modal_window_load(Window *window) {
@@ -617,21 +600,13 @@ static void notice_modal_layer_update_proc(Layer *layer, GContext *ctx) {
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx,
-                     "Patch",
-                     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(6, 14, bounds.size.w - 12, 30),
-                     GTextOverflowModeTrailingEllipsis,
-                     GTextAlignmentCenter,
-                     NULL);
+  graphics_draw_text(ctx, "Patch", fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(6, 14, bounds.size.w - 12, 30), GTextOverflowModeTrailingEllipsis,
+                     GTextAlignmentCenter, NULL);
 
-  graphics_draw_text(ctx,
-                     s_notice_modal_message,
-                     fonts_get_system_font(FONT_KEY_GOTHIC_18),
+  graphics_draw_text(ctx, s_notice_modal_message, fonts_get_system_font(FONT_KEY_GOTHIC_18),
                      GRect(10, 50, bounds.size.w - 20, bounds.size.h - 66),
-                     GTextOverflowModeWordWrap,
-                     GTextAlignmentCenter,
-                     NULL);
+                     GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 }
 
 static void notice_modal_window_load(Window *window) {
@@ -670,9 +645,11 @@ static void notice_modal_window_unload(Window *window) {
 }
 
 static void free_contacts() {
-  if (!s_contacts) return;
+  if (!s_contacts)
+    return;
   for (int i = 0; i < s_contact_count; i++) {
-    if (s_contacts[i]) free(s_contacts[i]);
+    if (s_contacts[i])
+      free(s_contacts[i]);
   }
   free(s_contacts);
   s_contacts = NULL;
@@ -691,8 +668,10 @@ static void parse_contacts_string(const char *str) {
   }
   // Count lines
   int count = 1;
-  for (const char *p = str; *p; p++) if (*p == '\n') count++;
-  s_contacts = calloc(count, sizeof(char*));
+  for (const char *p = str; *p; p++)
+    if (*p == '\n')
+      count++;
+  s_contacts = calloc(count, sizeof(char *));
   s_contact_count = 0;
 
   const char *start = str;
@@ -818,10 +797,8 @@ static void menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *ind
   menu_cell_basic_draw(ctx, cell_layer, s_contacts[index->row], NULL, NULL);
 }
 
-static bool send_message_request_to_js(int contact_index,
-                                       const char *voice_text,
-                                       bool include_voice_text,
-                                       int canned_index,
+static bool send_message_request_to_js(int contact_index, const char *voice_text,
+                                       bool include_voice_text, int canned_index,
                                        bool include_canned_index) {
   DictionaryIterator *iter;
   AppMessageResult result = app_message_outbox_begin(&iter);
@@ -850,7 +827,8 @@ static bool send_message_request_to_js(int contact_index,
   return true;
 }
 
-static void dictation_callback(DictationSession *session, DictationSessionStatus status, char *transcription, void *context) {
+static void dictation_callback(DictationSession *session, DictationSessionStatus status,
+                               char *transcription, void *context) {
   (void)session;
   (void)context;
 
@@ -885,7 +863,7 @@ static void open_canned_window(bool with_dictate) {
 
   if (s_canned_menu_layer) {
     menu_layer_reload_data(s_canned_menu_layer);
-    MenuIndex selected = (MenuIndex){ .section = 0, .row = 0 };
+    MenuIndex selected = (MenuIndex){.section = 0, .row = 0};
     menu_layer_set_selected_index(s_canned_menu_layer, selected, MenuRowAlignCenter, false);
   }
 
@@ -895,7 +873,8 @@ static void open_canned_window(bool with_dictate) {
 static void menu_select_click(MenuLayer *menu_layer, MenuIndex *index, void *context) {
   (void)menu_layer;
   (void)context;
-  if (s_contact_count == 0) return;
+  if (s_contact_count == 0)
+    return;
   s_selected_index = index->row;
 
   // Touch has no long-press, so offer dictation and the canned replies together.
@@ -912,7 +891,8 @@ static int canned_row_offset(void) {
   return s_canned_with_dictate ? 1 : 0;
 }
 
-static uint16_t canned_menu_get_num_rows(MenuLayer *menu_layer, uint16_t section_index, void *context) {
+static uint16_t canned_menu_get_num_rows(MenuLayer *menu_layer, uint16_t section_index,
+                                         void *context) {
   (void)menu_layer;
   (void)section_index;
   (void)context;
@@ -920,14 +900,16 @@ static uint16_t canned_menu_get_num_rows(MenuLayer *menu_layer, uint16_t section
   return (uint16_t)(rows + canned_row_offset());
 }
 
-static int16_t canned_menu_get_header_height(MenuLayer *menu_layer, uint16_t section_index, void *context) {
+static int16_t canned_menu_get_header_height(MenuLayer *menu_layer, uint16_t section_index,
+                                             void *context) {
   (void)menu_layer;
   (void)section_index;
   (void)context;
   return s_canned_with_dictate ? MENU_CELL_BASIC_HEADER_HEIGHT : 0;
 }
 
-static void canned_menu_draw_header(GContext *ctx, const Layer *cell_layer, uint16_t section_index, void *context) {
+static void canned_menu_draw_header(GContext *ctx, const Layer *cell_layer, uint16_t section_index,
+                                    void *context) {
   (void)section_index;
   (void)context;
 
@@ -938,7 +920,8 @@ static void canned_menu_draw_header(GContext *ctx, const Layer *cell_layer, uint
   menu_cell_basic_header_draw(ctx, cell_layer, s_contacts[s_selected_index]);
 }
 
-static void canned_menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *index, void *context) {
+static void canned_menu_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *index,
+                                 void *context) {
   (void)context;
 
   int row = index->row - canned_row_offset();
@@ -1007,13 +990,14 @@ static void canned_window_load(Window *window) {
 
   window_set_background_color(window, app_primary_color());
   s_canned_menu_layer = menu_layer_create(bounds);
-  menu_layer_set_callbacks(s_canned_menu_layer, NULL, (MenuLayerCallbacks){
-    .get_num_rows = canned_menu_get_num_rows,
-    .get_header_height = canned_menu_get_header_height,
-    .draw_header = canned_menu_draw_header,
-    .draw_row = canned_menu_draw_row,
-    .select_click = canned_menu_select_click,
-  });
+  menu_layer_set_callbacks(s_canned_menu_layer, NULL,
+                           (MenuLayerCallbacks){
+                               .get_num_rows = canned_menu_get_num_rows,
+                               .get_header_height = canned_menu_get_header_height,
+                               .draw_header = canned_menu_draw_header,
+                               .draw_row = canned_menu_draw_row,
+                               .select_click = canned_menu_select_click,
+                           });
   menu_layer_set_normal_colors(s_canned_menu_layer, GColorWhite, GColorBlack);
   menu_layer_set_highlight_colors(s_canned_menu_layer, app_menu_highlight_color(), GColorWhite);
   menu_layer_set_click_config_onto_window(s_canned_menu_layer, window);
@@ -1058,7 +1042,8 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   Tuple *quit_after_send_t = dict_find(iter, KEY_QUIT_AFTER_SEND);
   if (quit_after_send_t) {
     s_quit_after_send_enabled = quit_after_send_t->value->int32 != 0;
-    APP_LOG(APP_LOG_LEVEL_INFO, "Quit after send: %s", s_quit_after_send_enabled ? "enabled" : "disabled");
+    APP_LOG(APP_LOG_LEVEL_INFO, "Quit after send: %s",
+            s_quit_after_send_enabled ? "enabled" : "disabled");
   }
 
   Tuple *names = dict_find(iter, KEY_CONTACT_NAMES);
@@ -1107,12 +1092,13 @@ static void main_window_load(Window *window) {
   window_set_background_color(window, app_primary_color());
 
   s_menu_layer = menu_layer_create(bounds);
-  menu_layer_set_callbacks(s_menu_layer, NULL, (MenuLayerCallbacks){
-    .get_num_rows = menu_get_num_rows,
-    .draw_row = menu_draw_row,
-    .select_click = menu_select_click,
-    .select_long_click = menu_select_long_click,
-  });
+  menu_layer_set_callbacks(s_menu_layer, NULL,
+                           (MenuLayerCallbacks){
+                               .get_num_rows = menu_get_num_rows,
+                               .draw_row = menu_draw_row,
+                               .select_click = menu_select_click,
+                               .select_long_click = menu_select_long_click,
+                           });
   menu_layer_set_normal_colors(s_menu_layer, GColorWhite, GColorBlack);
   menu_layer_set_highlight_colors(s_menu_layer, app_menu_highlight_color(), GColorWhite);
   menu_layer_set_click_config_onto_window(s_menu_layer, window);
@@ -1171,45 +1157,46 @@ static void init(void) {
   if (!s_sent_sequence) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to load sent sequence resource");
   } else {
-    APP_LOG(APP_LOG_LEVEL_INFO, "Sent sequence loaded with %d frames", gdraw_command_sequence_get_num_frames(s_sent_sequence));
+    APP_LOG(APP_LOG_LEVEL_INFO, "Sent sequence loaded with %d frames",
+            gdraw_command_sequence_get_num_frames(s_sent_sequence));
   }
 
   s_sent_modal_window = window_create();
   window_set_window_handlers(s_sent_modal_window, (WindowHandlers){
-    .load = sent_modal_window_load,
-    .appear = sent_modal_window_appear,
-    .disappear = sent_modal_window_disappear,
-    .unload = sent_modal_window_unload,
-  });
+                                                      .load = sent_modal_window_load,
+                                                      .appear = sent_modal_window_appear,
+                                                      .disappear = sent_modal_window_disappear,
+                                                      .unload = sent_modal_window_unload,
+                                                  });
 
   s_error_modal_window = window_create();
   window_set_window_handlers(s_error_modal_window, (WindowHandlers){
-    .load = error_modal_window_load,
-    .appear = error_modal_window_appear,
-    .disappear = error_modal_window_disappear,
-    .unload = error_modal_window_unload,
-  });
+                                                       .load = error_modal_window_load,
+                                                       .appear = error_modal_window_appear,
+                                                       .disappear = error_modal_window_disappear,
+                                                       .unload = error_modal_window_unload,
+                                                   });
 
   s_notice_modal_window = window_create();
   window_set_window_handlers(s_notice_modal_window, (WindowHandlers){
-    .load = notice_modal_window_load,
-    .appear = notice_modal_window_appear,
-    .disappear = notice_modal_window_disappear,
-    .unload = notice_modal_window_unload,
-  });
+                                                        .load = notice_modal_window_load,
+                                                        .appear = notice_modal_window_appear,
+                                                        .disappear = notice_modal_window_disappear,
+                                                        .unload = notice_modal_window_unload,
+                                                    });
 
   s_canned_window = window_create();
   window_set_window_handlers(s_canned_window, (WindowHandlers){
-    .load = canned_window_load,
-    .appear = canned_window_appear,
-    .unload = canned_window_unload,
-  });
+                                                  .load = canned_window_load,
+                                                  .appear = canned_window_appear,
+                                                  .unload = canned_window_unload,
+                                              });
 
   s_main_window = window_create();
   window_set_window_handlers(s_main_window, (WindowHandlers){
-    .load = main_window_load,
-    .unload = main_window_unload,
-  });
+                                                .load = main_window_load,
+                                                .unload = main_window_unload,
+                                            });
   window_stack_push(s_main_window, true);
 }
 
@@ -1229,7 +1216,8 @@ static void deinit(void) {
   cancel_error_modal_timer();
   cancel_notice_modal_timer();
 
-  if (s_dictation) dictation_session_destroy(s_dictation);
+  if (s_dictation)
+    dictation_session_destroy(s_dictation);
   free_contacts();
   free_canned_labels();
 
@@ -1253,7 +1241,8 @@ static void deinit(void) {
     s_sent_modal_window = NULL;
   }
 
-  if (s_main_window) window_destroy(s_main_window);
+  if (s_main_window)
+    window_destroy(s_main_window);
 }
 
 int main(void) {
