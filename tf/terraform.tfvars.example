@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars
+# redirect_uri      = "https://<you>.github.io/patch/"
+# spa_redirect_uris = ["http://localhost:5173/patch/"]
+# sign_in_audience  = "AzureADandPersonalMicrosoftAccount"
