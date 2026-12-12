@@ -38,6 +38,7 @@ test('canned: strips newlines, drops blanks, caps length and count', () => {
 
 test('parseSettings: defaults, coercion and passthrough of graph/graphAuth', () => {
   const s = parseSettings({ contacts: [{ name: 'A', phone: '1' }], cannedMessages: ['hi'], graph: { clientId: 'c' }, targetEmail: 'a@b.c', quitAfterSend: 1 })
+  if (!s) throw new Error("null")
   assert.deepEqual(s.contacts, [{ name: 'A', phone: '1', emoji: '' }])
   assert.deepEqual(s.graph, { clientId: 'c' })
   assert.equal(s.graphAuth, null)
