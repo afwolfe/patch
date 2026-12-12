@@ -1,0 +1,86 @@
+/*
+ * Design tokens. Every color, radius, spacing and motion value lives here.
+ * Components consume these through the Tailwind names in the @theme block below.
+ * Sources and GUESS markers: docs/design-tokens.md
+ */
+
+:root {
+  /* Dark is the default (Clay's body is dark gray). */
+  color-scheme: dark;
+
+  --background: #232323;        /* page, one step below card */
+  --card: #333333;              /* Clay gray-2 */
+  --card-raised: #414141;       /* Clay gray-3: inputs, segmented track, pressed */
+  --border: #484848;            /* Clay gray-4 (divider) */
+  --foreground: #ffffff;
+  --muted-foreground: #a4a4a4;  /* Clay gray-9 */
+  --accent: #ff4700;            /* Clay orange */
+  --accent-pressed: #cc3900;    /* GUESS: accent darkened ~20% */
+  --accent-foreground: #ffffff;
+  --accent-soft: rgb(255 71 0 / 0.16);
+  --disabled-foreground: #767676; /* Clay gray-7 */
+  --danger: #ff4d4d;            /* GUESS: softened Clay red */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 18px rgb(0 0 0 / 0.25);
+  --shadow-bar: 0 -8px 24px rgb(0 0 0 / 0.4);
+
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+  --radius-pill: 999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --touch: 3rem;                /* minimum touch target */
+  --column: 30rem;              /* max content width */
+  --duration: 140ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Light variant: same variables, different values. */
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #ececec;        /* Clay gray-10 */
+  --card: #ffffff;
+  --card-raised: #f2f2f2;       /* Clay gray-11 */
+  --border: #d6d6d6;            /* GUESS */
+  --foreground: #111111;        /* Clay gray-0 */
+  --muted-foreground: #666666;  /* Clay gray-6 */
+  --accent-soft: rgb(255 71 0 / 0.12);
+  --disabled-foreground: #a4a4a4;
+  --danger: #d60000;            /* GUESS */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 18px rgb(0 0 0 / 0.06);
+  --shadow-bar: 0 -8px 24px rgb(0 0 0 / 0.1);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-raised: var(--card-raised);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-disabled: var(--disabled-foreground);
+  --color-danger: var(--danger);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --radius-pill: var(--radius-pill);
+  --shadow-card: var(--shadow-card);
+  --shadow-bar: var(--shadow-bar);
+  --font-sans: var(--font-sans);
+  --spacing-touch: var(--touch);
+  --ease-out-soft: var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration: 0ms; }
+}
