@@ -2032,6 +2032,27 @@ Pebble.addEventListener('showConfiguration', function () {
 });
 
 /**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function trimmedString(value) {
+  return String(value || '').trim();
+}
+
+/**
+ * @param {Partial<GraphAuthPayload>} payload
+ * @param {Partial<GraphSettings>} sourceGraph
+ * @returns {{clientId: string, tenantId: string, scope: string}}
+ */
+function resolveGraphAuthIdentity(payload, sourceGraph) {
+  return {
+    clientId: normalizeClientId(payload.clientId || sourceGraph.clientId),
+    tenantId: normalizeTenantId(payload.tenantId || sourceGraph.tenantId),
+    scope: normalizeScope(payload.scope || sourceGraph.scope)
+  };
+}
+
+/**
  * @param {(Partial<Settings> & {graphAuth?: Partial<GraphAuthPayload>})|null|undefined} settings
  * @returns {GraphAuthPayload|null}
  */
@@ -2043,23 +2064,78 @@ function extractGraphAuthPayloadFromSettings(settings) {
 
   var sourceGraph =
     (settings && settings.graph) || /** @type {Partial<GraphSettings>} */ ({});
-  var code = String(payload.code || '').trim();
-  var codeVerifier = String(payload.codeVerifier || '').trim();
-  var redirectUri = String(payload.redirectUri || '').trim();
+  var code = trimmedString(payload.code);
+  var codeVerifier = trimmedString(payload.codeVerifier);
+  var redirectUri = trimmedString(payload.redirectUri);
 
   if (!code || !codeVerifier || !redirectUri) {
     return null;
   }
 
+  var identity = resolveGraphAuthIdentity(payload, sourceGraph);
   return {
     code: code,
     codeVerifier: codeVerifier,
     redirectUri: redirectUri,
     state: String(payload.state || ''),
-    clientId: normalizeClientId(payload.clientId || sourceGraph.clientId),
-    tenantId: normalizeTenantId(payload.tenantId || sourceGraph.tenantId),
-    scope: normalizeScope(payload.scope || sourceGraph.scope)
+    clientId: identity.clientId,
+    tenantId: identity.tenantId,
+    scope: identity.scope
   };
+}
+
+/**
+ * @param {Partial<GraphSettings>} incomingGraph
+ * @param {Partial<GraphSettings>} existingGraph
+ * @returns {{clientId: string, tenantId: string, redirectUri: string, scope: string}}
+ */
+function resolveNextAuthConfig(incomingGraph, existingGraph) {
+  return {
+    clientId: normalizeClientId(
+      incomingGraph.clientId || existingGraph.clientId
+    ),
+    tenantId: normalizeTenantId(
+      incomingGraph.tenantId || existingGraph.tenantId
+    ),
+    redirectUri: String(
+      incomingGraph.redirectUri ||
+        existingGraph.redirectUri ||
+        OAUTH_CONFIG.redirectUri
+    ),
+    scope: normalizeScope(incomingGraph.scope || existingGraph.scope)
+  };
+}
+
+/**
+ * @param {{clientId: string, tenantId: string, scope: string}} nextConfig
+ * @param {Partial<GraphSettings>} existingGraph
+ * @returns {boolean}
+ */
+function hasAuthConfigChanged(nextConfig, existingGraph) {
+  var existingClientId = normalizeClientId(
+    existingGraph.clientId || OAUTH_CONFIG.clientId
+  );
+  var existingTenantId = normalizeTenantId(
+    existingGraph.tenantId || OAUTH_CONFIG.tenantId
+  );
+  var existingScope = normalizeScope(existingGraph.scope);
+
+  return (
+    nextConfig.clientId !== existingClientId ||
+    nextConfig.tenantId !== existingTenantId ||
+    nextConfig.scope !== existingScope
+  );
+}
+
+/**
+ * @param {GraphSettings} graph
+ */
+function clearGraphTokens(graph) {
+  graph.accessToken = '';
+  graph.refreshToken = '';
+  graph.expiresIn = 0;
+  graph.tokenType = '';
+  graph.expiresAt = 0;
 }
 
 /**
@@ -2074,31 +2150,8 @@ function mergePersistedSettingsFromConfigResponse(newSettings) {
   var incomingGraph =
     incoming.graph || /** @type {Partial<GraphSettings>} */ ({});
 
-  var nextClientId = normalizeClientId(
-    incomingGraph.clientId || existingGraph.clientId
-  );
-  var nextTenantId = normalizeTenantId(
-    incomingGraph.tenantId || existingGraph.tenantId
-  );
-  var nextRedirectUri = String(
-    incomingGraph.redirectUri ||
-      existingGraph.redirectUri ||
-      OAUTH_CONFIG.redirectUri
-  );
-  var nextScope = normalizeScope(incomingGraph.scope || existingGraph.scope);
-
-  var existingClientId = normalizeClientId(
-    existingGraph.clientId || OAUTH_CONFIG.clientId
-  );
-  var existingTenantId = normalizeTenantId(
-    existingGraph.tenantId || OAUTH_CONFIG.tenantId
-  );
-  var existingScope = normalizeScope(existingGraph.scope);
-
-  var authConfigChanged =
-    nextClientId !== existingClientId ||
-    nextTenantId !== existingTenantId ||
-    nextScope !== existingScope;
+  var nextConfig = resolveNextAuthConfig(incomingGraph, existingGraph);
+  var authConfigChanged = hasAuthConfigChanged(nextConfig, existingGraph);
 
   var merged = {
     contacts: normalizeContacts(incoming.contacts),
@@ -2114,17 +2167,13 @@ function mergePersistedSettingsFromConfigResponse(newSettings) {
     removeTrailingPeriod: Boolean(incoming.removeTrailingPeriod)
   };
 
-  merged.graph.clientId = nextClientId;
-  merged.graph.tenantId = nextTenantId;
-  merged.graph.redirectUri = nextRedirectUri;
-  merged.graph.scope = nextScope;
+  merged.graph.clientId = nextConfig.clientId;
+  merged.graph.tenantId = nextConfig.tenantId;
+  merged.graph.redirectUri = nextConfig.redirectUri;
+  merged.graph.scope = nextConfig.scope;
 
   if (authConfigChanged) {
-    merged.graph.accessToken = '';
-    merged.graph.refreshToken = '';
-    merged.graph.expiresIn = 0;
-    merged.graph.tokenType = '';
-    merged.graph.expiresAt = 0;
+    clearGraphTokens(merged.graph);
   }
 
   return merged;
