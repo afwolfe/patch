@@ -9,7 +9,6 @@ var KEY_AUTH_STATE = 6;
 var KEY_CANNED_LABELS = 7;
 var KEY_CANNED_INDEX = 8;
 
-var AUTH_STATE_UNKNOWN = 0;
 var AUTH_STATE_OK = 1;
 var AUTH_STATE_REAUTH_REQUIRED = 2;
 
@@ -358,7 +357,7 @@ function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
   });
 
   Promise.race([fetchPromise, timeoutPromise])
-    .then(function (result) {
+    .then(function () {
       console.log('Email sending completed successfully!');
       var msg = {};
       msg[KEY_STATUS] = 'Email sent to ' + contact.name + '!';
@@ -763,7 +762,7 @@ Pebble.addEventListener('ready', function () {
       console.log(
         'Proactive token refresh on ready: token expired or near expiry'
       );
-      ensureValidToken(function (error, accessToken) {
+      ensureValidToken(function (error) {
         if (error) {
           console.log(
             'Proactive refresh failed: ' +
@@ -884,7 +883,7 @@ function getAuthConfig(settings) {
   };
 }
 
-function setTokenRequestHeaders(xhr, redirectUri) {
+function setTokenRequestHeaders(xhr) {
   xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
 }
 
@@ -1155,7 +1154,7 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
 
   xhr.open('POST', tokenUrl);
   xhr.timeout = TOKEN_REFRESH_TIMEOUT_MS;
-  setTokenRequestHeaders(xhr, authConfig.redirectUri);
+  setTokenRequestHeaders(xhr);
 
   xhr.onreadystatechange = function () {
     if (xhr.readyState !== 4) {
@@ -1329,7 +1328,7 @@ function redeemAuthorizationCode(authPayload, callback) {
 
   xhr.open('POST', tokenUrl);
   xhr.timeout = TOKEN_REFRESH_TIMEOUT_MS;
-  setTokenRequestHeaders(xhr, authPayload.redirectUri);
+  setTokenRequestHeaders(xhr);
 
   xhr.onreadystatechange = function () {
     if (xhr.readyState !== 4) {
