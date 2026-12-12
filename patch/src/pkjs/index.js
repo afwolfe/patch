@@ -736,6 +736,18 @@ function normalizeTenantId(tenantId) {
   return v;
 }
 
+// Microsoft's token response lists granted scopes without offline_access. If that
+// list is reused as the request scope, later refreshes and re-sign-ins stop asking
+// for offline_access and the refresh token can be lost, so never request it as-is.
+function normalizeScope(scope) {
+  var v = String(scope || '').trim();
+  if (!/(^|\s)offline_access(\s|$)/i.test(v) || !/mail\.send/i.test(v)) {
+    return OAUTH_CONFIG.scope;
+  }
+
+  return v;
+}
+
 function createTokenError(code, message, details) {
   var err = details || {};
   err.code = code;
@@ -776,7 +788,7 @@ function getAuthConfig(settings) {
     clientId: normalizedClientId,
     tenantId: normalizeTenantId(graph.tenantId),
     redirectUri: String(graph.redirectUri || OAUTH_CONFIG.redirectUri),
-    scope: (graph.scope || OAUTH_CONFIG.scope),
+    scope: normalizeScope(graph.scope),
     hasInvalidClientId: invalidStoredCustomClient
   };
 }
@@ -957,7 +969,7 @@ function applyTokenDataToSettings(settings, tokenData, authConfig) {
     refreshToken: String(tokenData.refreshToken || sourceGraph.refreshToken || ''),
     expiresIn: expiresIn,
     tokenType: String(tokenData.tokenType || sourceGraph.tokenType || 'Bearer'),
-    scope: String(tokenData.scope || cfg.scope || sourceGraph.scope || OAUTH_CONFIG.scope),
+    scope: normalizeScope(cfg.scope || sourceGraph.scope),
     clientId: String(tokenData.clientId || cfg.clientId || sourceGraph.clientId || OAUTH_CONFIG.clientId),
     tenantId: String(tokenData.tenantId || cfg.tenantId || sourceGraph.tenantId || OAUTH_CONFIG.tenantId),
     redirectUri: String(tokenData.redirectUri || cfg.redirectUri || sourceGraph.redirectUri || OAUTH_CONFIG.redirectUri),
@@ -1025,7 +1037,7 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
           refreshToken: newRefreshToken || refreshToken,
           expiresIn: response.expires_in || 3600,
           tokenType: response.token_type,
-          scope: response.scope || authConfig.scope,
+          scope: authConfig.scope,
           clientId: authConfig.clientId,
           tenantId: authConfig.tenantId,
           redirectUri: authConfig.redirectUri,
@@ -1142,7 +1154,7 @@ function redeemAuthorizationCode(authPayload, callback) {
           refreshToken: response.refresh_token || '',
           expiresIn: response.expires_in || 3600,
           tokenType: response.token_type,
-          scope: response.scope || authPayload.scope,
+          scope: authPayload.scope,
           clientId: authPayload.clientId,
           tenantId: authPayload.tenantId,
           redirectUri: authPayload.redirectUri,
@@ -1320,7 +1332,7 @@ function extractGraphAuthPayloadFromSettings(settings) {
     state: String(payload.state || ''),
     clientId: normalizeClientId(payload.clientId || sourceGraph.clientId),
     tenantId: normalizeTenantId(payload.tenantId || sourceGraph.tenantId),
-    scope: String(payload.scope || sourceGraph.scope || OAUTH_CONFIG.scope)
+    scope: normalizeScope(payload.scope || sourceGraph.scope)
   };
 }
 
@@ -1333,11 +1345,11 @@ function mergePersistedSettingsFromConfigResponse(newSettings) {
   var nextClientId = normalizeClientId(incomingGraph.clientId || existingGraph.clientId);
   var nextTenantId = normalizeTenantId(incomingGraph.tenantId || existingGraph.tenantId);
   var nextRedirectUri = String(incomingGraph.redirectUri || existingGraph.redirectUri || OAUTH_CONFIG.redirectUri);
-  var nextScope = String(incomingGraph.scope || existingGraph.scope || OAUTH_CONFIG.scope);
+  var nextScope = normalizeScope(incomingGraph.scope || existingGraph.scope);
 
   var existingClientId = normalizeClientId(existingGraph.clientId || OAUTH_CONFIG.clientId);
   var existingTenantId = normalizeTenantId(existingGraph.tenantId || OAUTH_CONFIG.tenantId);
-  var existingScope = String(existingGraph.scope || OAUTH_CONFIG.scope);
+  var existingScope = normalizeScope(existingGraph.scope);
 
   var authConfigChanged =
     nextClientId !== existingClientId ||
