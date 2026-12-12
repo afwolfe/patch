@@ -188,18 +188,18 @@ function handleAppMessage(e) {
 
   if (!s.graph || (!s.graph.accessToken && !s.graph.refreshToken)) {
     console.log('ERROR: Missing access token');
-    var msg = {};
-    msg[KEY_ERROR] = 'Missing access token - please sign in';
-    Pebble.sendAppMessage(msg);
+    var missingTokenMsg = {};
+    missingTokenMsg[KEY_ERROR] = 'Missing access token - please sign in';
+    Pebble.sendAppMessage(missingTokenMsg);
     sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
     return;
   }
 
   if (!s.targetEmail) {
     console.log('ERROR: Missing target email');
-    var msg = {};
-    msg[KEY_ERROR] = 'Missing target email - check settings';
-    Pebble.sendAppMessage(msg);
+    var targetEmailMsg = {};
+    targetEmailMsg[KEY_ERROR] = 'Missing target email - check settings';
+    Pebble.sendAppMessage(targetEmailMsg);
     return;
   }
 
@@ -228,9 +228,9 @@ function handleAppMessage(e) {
           console.log(
             'ERROR: Token validation failed: ' + JSON.stringify(error)
           );
-          var msg = {};
-          msg[KEY_ERROR] = getTokenErrorMessage(error);
-          Pebble.sendAppMessage(msg);
+          var tokenErrorMsg = {};
+          tokenErrorMsg[KEY_ERROR] = getTokenErrorMessage(error);
+          Pebble.sendAppMessage(tokenErrorMsg);
 
           if (error.requiresReauth) {
             sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
@@ -1728,15 +1728,15 @@ Pebble.addEventListener('webviewclosed', function (e) {
         delete newSettings.graphAuth;
       }
 
-      var mergedSettings =
+      var persistedSettings =
         mergePersistedSettingsFromConfigResponse(newSettings);
       console.log(
-        'New settings summary: ' + getSettingsLogSummary(mergedSettings)
+        'New settings summary: ' + getSettingsLogSummary(persistedSettings)
       );
-      setSettings(mergedSettings);
+      setSettings(persistedSettings);
       sendContactsToWatch();
       sendCannedMessagesToWatch();
-      parsedSettings = mergedSettings;
+      parsedSettings = persistedSettings;
     } catch (error) {
       console.log('Error parsing config response: ' + error);
     }
@@ -1768,17 +1768,17 @@ Pebble.addEventListener('webviewclosed', function (e) {
       tenantId: authPayload.tenantId,
       scope: authPayload.scope
     };
-    var mergedSettings = applyTokenDataToSettings(
+    var signedInSettings = applyTokenDataToSettings(
       latestSettings,
       tokens,
       authConfig
     );
-    setSettings(mergedSettings);
+    setSettings(signedInSettings);
 
     sendAuthStateToWatch(AUTH_STATE_OK);
 
-    var statusMsg = {};
-    statusMsg[KEY_STATUS] = 'Sign-in complete';
-    Pebble.sendAppMessage(statusMsg);
+    var signInCompleteMsg = {};
+    signInCompleteMsg[KEY_STATUS] = 'Sign-in complete';
+    Pebble.sendAppMessage(signInCompleteMsg);
   });
 });
