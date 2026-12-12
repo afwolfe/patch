@@ -20,6 +20,7 @@ import {
 } from '@/lib/settings'
 
 const SETUP_URL = 'https://github.com/afwolfe/patch/blob/main/patch/OAUTH_SETUP.md'
+const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/adfee071536340ff8638f53fba50ad56'
 const iconButton = 'size-10 min-h-0 shrink-0 px-0'
 
 let seq = 0
@@ -258,6 +259,29 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
           <Row label={<Label htmlFor="period">Remove trailing period</Label>}>
             <Switch id="period" checked={draft.removeTrailingPeriod} onCheckedChange={(v) => set('removeTrailingPeriod', v)} />
           </Row>
+        </Card>
+      </Section>
+
+      <Section title="Setup">
+        <Card>
+          <Stack>
+            <p className="text-sm">
+              Install the{' '}
+              <a
+                className="font-semibold text-foreground underline underline-offset-2"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={SHORTCUT_URL}
+              >
+                Patch iOS Shortcut
+              </a>
+              .
+            </p>
+            <p className="text-sm text-muted">
+              In the Shortcuts app, open Automations, create an Email automation, set the sender to your Outlook address and the
+              subject to contain "Patch", and enable Run Immediately. Select the Patch Shortcut as the action.
+            </p>
+          </Stack>
         </Card>
       </Section>
 
