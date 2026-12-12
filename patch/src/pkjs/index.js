@@ -139,6 +139,59 @@ Pebble.addEventListener('appmessage', function (e) {
   handleAppMessage(e);
 });
 
+/**
+ * @param {string} text
+ */
+function sendErrorToWatch(text) {
+  /** @type {AppMessage} */
+  var msg = {};
+  msg[KEY_ERROR] = text;
+  Pebble.sendAppMessage(msg);
+}
+
+/**
+ * @param {boolean} isCannedSelection
+ * @param {number} cannedIndex
+ * @param {string|undefined} voiceText
+ * @param {Settings} settings
+ * @returns {string|null} Message text, or null after an error was sent to the watch.
+ */
+function resolveRawMessageText(
+  isCannedSelection,
+  cannedIndex,
+  voiceText,
+  settings
+) {
+  if (isCannedSelection) {
+    if (
+      cannedIndex < 0 ||
+      !settings.cannedMessages ||
+      !settings.cannedMessages[cannedIndex]
+    ) {
+      console.log('ERROR: Invalid canned message selection');
+      sendErrorToWatch('Invalid canned message selected');
+      return null;
+    }
+
+    var cannedText = String(settings.cannedMessages[cannedIndex] || '');
+    if (!cannedText.length) {
+      console.log('ERROR: Empty canned message text');
+      sendErrorToWatch('Selected canned message is empty');
+      return null;
+    }
+
+    return cannedText;
+  }
+
+  if (!voiceText || !voiceText.length) {
+    console.log('ERROR: Empty voice message');
+    sendErrorToWatch('No voice message recorded');
+    return null;
+  }
+
+  return String(voiceText);
+}
+
 // Function to handle app messages
 /**
  * @param {PebbleEvent} e
@@ -152,7 +205,6 @@ function handleAppMessage(e) {
   var cannedIndex = dict[KEY_CANNED_INDEX];
   var isCannedSelection = typeof cannedIndex === 'number';
   var s = getSettings();
-  var rawMessageText = '';
 
   console.log(
     'Message metadata: contactIndex=' +
@@ -166,65 +218,30 @@ function handleAppMessage(e) {
   // Validation
   if (typeof index !== 'number' || !s.contacts[index]) {
     console.log('ERROR: Invalid contact index');
-    /** @type {AppMessage} */
-    var msg = {};
-    msg[KEY_ERROR] = 'Invalid contact selected';
-    Pebble.sendAppMessage(msg);
+    sendErrorToWatch('Invalid contact selected');
     return;
   }
 
-  if (isCannedSelection) {
-    if (
-      cannedIndex < 0 ||
-      !s.cannedMessages ||
-      !s.cannedMessages[cannedIndex]
-    ) {
-      console.log('ERROR: Invalid canned message selection');
-      /** @type {AppMessage} */
-      var cannedMsg = {};
-      cannedMsg[KEY_ERROR] = 'Invalid canned message selected';
-      Pebble.sendAppMessage(cannedMsg);
-      return;
-    }
-
-    rawMessageText = String(s.cannedMessages[cannedIndex] || '');
-    if (!rawMessageText.length) {
-      console.log('ERROR: Empty canned message text');
-      /** @type {AppMessage} */
-      var emptyCannedMsg = {};
-      emptyCannedMsg[KEY_ERROR] = 'Selected canned message is empty';
-      Pebble.sendAppMessage(emptyCannedMsg);
-      return;
-    }
-  } else {
-    if (!text || !text.length) {
-      console.log('ERROR: Empty voice message');
-      /** @type {AppMessage} */
-      var voiceMsg = {};
-      voiceMsg[KEY_ERROR] = 'No voice message recorded';
-      Pebble.sendAppMessage(voiceMsg);
-      return;
-    }
-
-    rawMessageText = String(text);
+  var rawMessageText = resolveRawMessageText(
+    isCannedSelection,
+    cannedIndex,
+    text,
+    s
+  );
+  if (rawMessageText === null) {
+    return;
   }
 
   if (!s.graph || (!s.graph.accessToken && !s.graph.refreshToken)) {
     console.log('ERROR: Missing access token');
-    /** @type {AppMessage} */
-    var missingTokenMsg = {};
-    missingTokenMsg[KEY_ERROR] = 'Missing access token - please sign in';
-    Pebble.sendAppMessage(missingTokenMsg);
+    sendErrorToWatch('Missing access token - please sign in');
     sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
     return;
   }
 
   if (!s.targetEmail) {
     console.log('ERROR: Missing target email');
-    /** @type {AppMessage} */
-    var targetEmailMsg = {};
-    targetEmailMsg[KEY_ERROR] = 'Missing target email - check settings';
-    Pebble.sendAppMessage(targetEmailMsg);
+    sendErrorToWatch('Missing target email - check settings');
     return;
   }
 
@@ -467,6 +484,50 @@ function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
 }
 
 /**
+ * @param {string} text
+ * @param {string[]} needles
+ * @returns {boolean}
+ */
+function containsAnyNeedle(text, needles) {
+  for (var i = 0; i < needles.length; i++) {
+    if (text.indexOf(needles[i]) !== -1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * @param {string} errorMsg
+ * @param {string} lowerMsg
+ * @param {boolean} isUnauthorized
+ * @returns {string}
+ */
+function toEmailErrorMessage(errorMsg, lowerMsg, isUnauthorized) {
+  if (isUnauthorized) {
+    return 'Access token expired - please sign in again';
+  }
+
+  if (containsAnyNeedle(lowerMsg, ['403', 'forbidden'])) {
+    return 'Permission denied - check token permissions';
+  }
+
+  if (lowerMsg.indexOf('400') !== -1) {
+    return 'Invalid email format';
+  }
+
+  if (lowerMsg.indexOf('timeout') !== -1) {
+    return 'Request timed out - check connection';
+  }
+
+  if (containsAnyNeedle(lowerMsg, ['network', 'fetch'])) {
+    return 'Network error - check connection';
+  }
+
+  return 'Email sending failed: ' + errorMsg;
+}
+
+/**
  * @param {Error} err
  * @param {Contact} contact
  * @param {?function(): void} [onUnauthorized]
@@ -486,35 +547,16 @@ function handleEmailError(err, contact, onUnauthorized) {
     return;
   }
 
-  if (isUnauthorized) {
-    errorMsg = 'Access token expired - please sign in again';
-  } else if (
-    lowerMsg.indexOf('403') !== -1 ||
-    lowerMsg.indexOf('forbidden') !== -1
-  ) {
-    errorMsg = 'Permission denied - check token permissions';
-  } else if (lowerMsg.indexOf('400') !== -1) {
-    errorMsg = 'Invalid email format';
-  } else if (lowerMsg.indexOf('timeout') !== -1) {
-    errorMsg = 'Request timed out - check connection';
-  } else if (
-    lowerMsg.indexOf('network') !== -1 ||
-    lowerMsg.indexOf('fetch') !== -1
-  ) {
-    errorMsg = 'Network error - check connection';
-  } else {
-    errorMsg = 'Email sending failed: ' + errorMsg;
-  }
+  var userMessage = toEmailErrorMessage(errorMsg, lowerMsg, isUnauthorized);
 
   /** @type {AppMessage} */
-
   var msg = {};
-  msg[KEY_ERROR] = errorMsg;
+  msg[KEY_ERROR] = userMessage;
   Pebble.sendAppMessage(msg);
 
   if (
-    errorMsg.indexOf('sign in') !== -1 ||
-    errorMsg.indexOf('expired') !== -1
+    userMessage.indexOf('sign in') !== -1 ||
+    userMessage.indexOf('expired') !== -1
   ) {
     sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
   }
