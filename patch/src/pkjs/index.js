@@ -112,17 +112,16 @@ var DEBUG_HEARTBEAT_STORAGE_KEY = 'patch_pkjs_debug_heartbeat';
 var s_refreshInFlight = false;
 var s_refreshWaiters = [];
 
-
 Pebble.addEventListener('appmessage', function(e) {
   console.debug('Appmessage payload keys: ' + Object.keys(e.payload || {}).join(','));
-  
+
   handleAppMessage(e);
 });
 
 // Function to handle app messages
 function handleAppMessage(e) {
   console.log('=== MESSAGE HANDLER TRIGGERED ===');
-  
+
   var dict = e.payload || {};
   var index = dict[KEY_CONTACT_INDEX];
   var text = dict[KEY_VOICE_TEXT];
@@ -130,7 +129,7 @@ function handleAppMessage(e) {
   var isCannedSelection = typeof cannedIndex === 'number';
   var s = getSettings();
   var rawMessageText = '';
-  
+
   console.log('Message metadata: contactIndex=' + index + ', hasVoiceText=' + (!!text) + ', cannedIndex=' + (isCannedSelection ? cannedIndex : 'none'));
 
   // Validation
@@ -170,7 +169,7 @@ function handleAppMessage(e) {
 
     rawMessageText = String(text);
   }
-  
+
   if (!s.graph || (!s.graph.accessToken && !s.graph.refreshToken)) {
     console.log('ERROR: Missing access token');
     var msg = {};
@@ -179,7 +178,7 @@ function handleAppMessage(e) {
     sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
     return;
   }
-  
+
   if (!s.targetEmail) {
     console.log('ERROR: Missing target email');
     var msg = {};
@@ -231,7 +230,7 @@ function formatOutgoingMessageText(messageText, settings) {
 // Separate function to handle the actual email sending
 function sendEmailWithToken(accessToken, contact, messageText, targetEmail) {
   console.log('Sending email with validated token...');
-  
+
   // Create the JSON object for iOS Shortcut processing.
   // `recipient` carries the raw configured destination (phone or email string).
   var messageData = {
@@ -261,7 +260,7 @@ function sendEmailWithToken(accessToken, contact, messageText, targetEmail) {
   console.log('Sending email via Microsoft Graph...');
   console.log('Request URL: https://graph.microsoft.com/v1.0/me/sendMail');
   console.log('Request body prepared (content redacted).');
-  
+
   // Try modern fetch first, fallback to XMLHttpRequest
   if (typeof fetch === 'function') {
     sendEmailWithFetch(accessToken, body, contact);
@@ -272,7 +271,7 @@ function sendEmailWithToken(accessToken, contact, messageText, targetEmail) {
 
 function sendEmailWithFetch(accessToken, body, contact) {
   console.log('Using fetch API for email sending...');
-  
+
   var timeoutPromise = new Promise(function(resolve, reject) {
     setTimeout(function() {
       console.log('TIMEOUT: Email request timed out after 30 seconds');
@@ -291,7 +290,7 @@ function sendEmailWithFetch(accessToken, body, contact) {
   .then(function(response) {
     console.log('Email API response status: ' + response.status);
     console.log('Email API response headers: ' + JSON.stringify(Array.from(response.headers.entries())));
-    
+
     if (response.status === 202 || response.status === 200) {
       console.log('SUCCESS: Email sent successfully via fetch');
       return { success: true, status: response.status };
@@ -317,14 +316,14 @@ function sendEmailWithFetch(accessToken, body, contact) {
 
 function sendEmailWithXHR(accessToken, body, contact) {
   console.log('Using XMLHttpRequest for email sending...');
-  
+
   var xhr = new XMLHttpRequest();
   xhr.timeout = 30000; // 30 second timeout
-  
+
   xhr.onreadystatechange = function() {
     if (xhr.readyState === 4) {
       console.log('Email XHR response - status: ' + xhr.status);
-      
+
       if (xhr.status === 202 || xhr.status === 200) {
         console.log('SUCCESS: Email sent successfully via XHR');
         var msg = {};
@@ -337,19 +336,19 @@ function sendEmailWithXHR(accessToken, body, contact) {
       }
     }
   };
-  
+
   xhr.ontimeout = function() {
     console.log('Email XHR timed out');
     var error = new Error('Request timeout after 30 seconds');
     handleEmailError(error, contact);
   };
-  
+
   xhr.onerror = function() {
     console.log('Email XHR network error');
     var error = new Error('Network error during email send');
     handleEmailError(error, contact);
   };
-  
+
   xhr.open('POST', 'https://graph.microsoft.com/v1.0/me/sendMail');
   xhr.setRequestHeader('Authorization', 'Bearer ' + accessToken);
   xhr.setRequestHeader('Content-Type', 'application/json');
@@ -359,7 +358,7 @@ function sendEmailWithXHR(accessToken, body, contact) {
 function handleEmailError(err, contact) {
   console.log('ERROR: Email sending failed');
   console.log('Error details: ' + err);
-  
+
   var errorMsg = String(err && err.message || err);
   if (errorMsg.includes('401') || errorMsg.includes('unauthorized')) {
     errorMsg = 'Access token expired - please sign in again';
@@ -374,7 +373,7 @@ function handleEmailError(err, contact) {
   } else {
     errorMsg = 'Email sending failed: ' + errorMsg;
   }
-  
+
   var msg = {};
   msg[KEY_ERROR] = errorMsg;
   Pebble.sendAppMessage(msg);
@@ -385,7 +384,6 @@ function handleEmailError(err, contact) {
 }
 
 // Remove Clay completely - use traditional Pebble configuration
-
 
 // Settings functions
 function normalizeEmojiCode(code) {
@@ -556,7 +554,6 @@ function getSettings() {
   }
 }
 
-
 function setSettings(s) {
   var source = s || {};
   var normalized = {
@@ -607,16 +604,15 @@ function sendAuthStateToWatch(authState) {
   );
 }
 
-
 function sendContactsToWatch() {
   var s = getSettings();
   console.log('Current settings summary: ' + getSettingsLogSummary(s));
   console.log('Contacts length: ' + s.contacts.length);
-  
+
   if (s.contacts.length === 0) {
     console.log('No contacts found, sending empty string');
   }
-  
+
   var names = s.contacts.map(function(c) { return getContactDisplayName(c); }).join('\n');
   var authState = getAuthState(s);
   console.log('Sending contacts to watch: count=' + s.contacts.length + ', authState=' + authState);
@@ -624,10 +620,10 @@ function sendContactsToWatch() {
   msg[KEY_CONTACT_NAMES] = names;
   msg[KEY_QUIT_AFTER_SEND] = s.quitAfterSend ? 1 : 0;
   msg[KEY_AUTH_STATE] = authState;
-  Pebble.sendAppMessage(msg, 
+  Pebble.sendAppMessage(msg,
     function() {
       console.log('Contacts sent successfully');
-    }, 
+    },
     function(e) {
       console.log('Failed to send contacts: ' + JSON.stringify(e));
     }
@@ -650,7 +646,6 @@ function sendCannedMessagesToWatch() {
     }
   );
 }
-
 
 Pebble.addEventListener('ready', function() {
   console.log('=== PKJS READY EVENT ===');
@@ -958,7 +953,7 @@ function applyTokenDataToSettings(settings, tokenData, authConfig) {
 function refreshAccessToken(authConfig, refreshToken, callback) {
   console.log('Refreshing access token...');
   console.log('Refresh context: client=' + authConfig.clientId + ', tenant=' + authConfig.tenantId);
-  
+
   var tokenUrl = 'https://login.microsoftonline.com/' + authConfig.tenantId + '/oauth2/v2.0/token';
   var body = [
     'client_id=' + encodeURIComponent(authConfig.clientId),
@@ -966,7 +961,7 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
     'refresh_token=' + encodeURIComponent(refreshToken),
     'grant_type=refresh_token'
   ].join('&');
-  
+
   var xhr = new XMLHttpRequest();
   var completed = false;
 
@@ -982,14 +977,14 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
   xhr.open('POST', tokenUrl);
   xhr.timeout = TOKEN_REFRESH_TIMEOUT_MS;
   setTokenRequestHeaders(xhr, authConfig.redirectUri);
-  
+
   xhr.onreadystatechange = function() {
     if (xhr.readyState !== 4) {
       return;
     }
 
     console.log('Token refresh response status: ' + xhr.status);
-      
+
     if (xhr.status === 200) {
       try {
         var response = JSON.parse(xhr.responseText);
@@ -1045,7 +1040,7 @@ function refreshAccessToken(authConfig, refreshToken, callback) {
       status: 0
     }));
   };
-  
+
   xhr.send(body);
 }
 
@@ -1198,7 +1193,7 @@ function ensureValidToken(callback) {
   var settings = getSettings();
   var authConfig = getAuthConfig(settings);
   var graph = settings.graph || {};
-  
+
   if (!graph.accessToken && !graph.refreshToken) {
     callback(createTokenError('missing_access_token', 'Not signed in - open settings and sign in again', {
       requiresReauth: true
@@ -1212,12 +1207,12 @@ function ensureValidToken(callback) {
     }));
     return;
   }
-  
+
   // Check if token is expired or will expire soon.
   var now = Date.now();
   var expiresAt = graph.expiresAt || 0;
   var shouldRefresh = !graph.accessToken || !expiresAt || (now + TOKEN_REFRESH_BUFFER_MS >= expiresAt);
-  
+
   if (!shouldRefresh) {
     console.log('Token is still valid. Expires in ' + Math.round((expiresAt - now) / 1000) + 's');
     sendAuthStateToWatch(AUTH_STATE_OK);
@@ -1283,7 +1278,6 @@ Pebble.addEventListener('showConfiguration', function() {
   console.log('Opening config URL (query redacted)');
   Pebble.openURL(configURL);
 });
-
 
 function extractGraphAuthPayloadFromSettings(settings) {
   var payload = settings && settings.graphAuth;

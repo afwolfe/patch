@@ -783,6 +783,12 @@
               Send dictated messages in all lowercase
             </label>
           </div>
+          <div class="toggle-row">
+            <input id="removeTrailingPeriod" type="checkbox" />
+            <label for="removeTrailingPeriod">
+              Remove the trailing period from dictated messages
+            </label>
+          </div>
         </div>
 
         <div class="section">
@@ -869,6 +875,7 @@
           targetEmail: "",
           quitAfterSend: false,
           allLowercase: false,
+          removeTrailingPeriod: false,
         };
 
         // ── Drag-and-drop state ──────────────────────────────────
@@ -1301,6 +1308,7 @@
           currentSettings.targetEmail = obj.targetEmail || "";
           currentSettings.quitAfterSend = !!obj.quitAfterSend;
           currentSettings.allLowercase = !!obj.allLowercase;
+          currentSettings.removeTrailingPeriod = !!obj.removeTrailingPeriod;
         }
 
         function loadSettings() {
@@ -1315,6 +1323,7 @@
           document.getElementById("targetEmail").value = currentSettings.targetEmail || "";
           document.getElementById("quitAfterSend").checked = !!currentSettings.quitAfterSend;
           document.getElementById("allLowercase").checked = !!currentSettings.allLowercase;
+          document.getElementById("removeTrailingPeriod").checked = !!currentSettings.removeTrailingPeriod;
 
           var contacts = currentSettings.contacts || [];
           var cannedMessages = currentSettings.cannedMessages || [];
@@ -1367,6 +1376,7 @@
             targetEmail: document.getElementById("targetEmail").value.trim(),
             quitAfterSend: document.getElementById("quitAfterSend").checked,
             allLowercase: document.getElementById("allLowercase").checked,
+            removeTrailingPeriod: document.getElementById("removeTrailingPeriod").checked,
           };
 
           var rows = document.querySelectorAll("#contactsList .contact-row");
