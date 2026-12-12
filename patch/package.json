@@ -28,6 +28,7 @@
     "displayName": "Patch",
     "uuid": "b6b5f1c9-2a6b-4b35-bc5b-7b2e6fb6f5cc",
     "sdkVersion": "3",
+    "manifestVersion": 2,
     "enableMultiJS": true,
     "targetPlatforms": [
       "basalt",
@@ -40,6 +41,19 @@
     },
     "capabilities": [
       "configurable"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "login.microsoftonline.com",
+            "graph.microsoft.com"
+          ]
+        },
+        "reason": "To sign in to Microsoft and send your messages by email",
+        "required": true
+      }
     ],
     "messageKeys": [
       "KEY_CONTACT_INDEX",
