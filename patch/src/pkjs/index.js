@@ -1353,6 +1353,82 @@ function buildConfigPageUrl(settings, authConfig, options) {
 }
 
 /**
+ * Returns the first truthy candidate as a string, or the fallback when none is truthy.
+ * @param {unknown[]} candidates
+ * @param {string} fallback
+ * @returns {string}
+ */
+function firstTruthyAsString(candidates, fallback) {
+  for (var i = 0; i < candidates.length; i++) {
+    if (candidates[i]) {
+      return String(candidates[i]);
+    }
+  }
+  return fallback;
+}
+
+/**
+ * @param {TokenData} tokenData
+ * @param {Partial<GraphSettings>} sourceGraph
+ * @param {Partial<AuthConfig>} cfg
+ * @param {number} expiresIn
+ * @param {number} expiresAt
+ * @returns {GraphSettings}
+ */
+function buildGraphFromTokenData(
+  tokenData,
+  sourceGraph,
+  cfg,
+  expiresIn,
+  expiresAt
+) {
+  return {
+    accessToken: firstTruthyAsString(
+      [tokenData.accessToken, sourceGraph.accessToken],
+      ''
+    ),
+    refreshToken: firstTruthyAsString(
+      [tokenData.refreshToken, sourceGraph.refreshToken],
+      ''
+    ),
+    expiresIn: expiresIn,
+    tokenType: firstTruthyAsString(
+      [tokenData.tokenType, sourceGraph.tokenType],
+      'Bearer'
+    ),
+    scope: normalizeScope(cfg.scope || sourceGraph.scope),
+    clientId: firstTruthyAsString(
+      [
+        tokenData.clientId,
+        cfg.clientId,
+        sourceGraph.clientId,
+        OAUTH_CONFIG.clientId
+      ],
+      ''
+    ),
+    tenantId: firstTruthyAsString(
+      [
+        tokenData.tenantId,
+        cfg.tenantId,
+        sourceGraph.tenantId,
+        OAUTH_CONFIG.tenantId
+      ],
+      ''
+    ),
+    redirectUri: firstTruthyAsString(
+      [
+        tokenData.redirectUri,
+        cfg.redirectUri,
+        sourceGraph.redirectUri,
+        OAUTH_CONFIG.redirectUri
+      ],
+      ''
+    ),
+    expiresAt: expiresAt
+  };
+}
+
+/**
  * @param {Settings|null} settings
  * @param {TokenData} tokenData
  * @param {Partial<AuthConfig>} [authConfig]
@@ -1370,34 +1446,13 @@ function applyTokenDataToSettings(settings, tokenData, authConfig) {
     expiresAt = Date.now() + (expiresIn || 3600) * 1000;
   }
 
-  sourceSettings.graph = {
-    accessToken: String(tokenData.accessToken || sourceGraph.accessToken || ''),
-    refreshToken: String(
-      tokenData.refreshToken || sourceGraph.refreshToken || ''
-    ),
-    expiresIn: expiresIn,
-    tokenType: String(tokenData.tokenType || sourceGraph.tokenType || 'Bearer'),
-    scope: normalizeScope(cfg.scope || sourceGraph.scope),
-    clientId: String(
-      tokenData.clientId ||
-        cfg.clientId ||
-        sourceGraph.clientId ||
-        OAUTH_CONFIG.clientId
-    ),
-    tenantId: String(
-      tokenData.tenantId ||
-        cfg.tenantId ||
-        sourceGraph.tenantId ||
-        OAUTH_CONFIG.tenantId
-    ),
-    redirectUri: String(
-      tokenData.redirectUri ||
-        cfg.redirectUri ||
-        sourceGraph.redirectUri ||
-        OAUTH_CONFIG.redirectUri
-    ),
-    expiresAt: expiresAt
-  };
+  sourceSettings.graph = buildGraphFromTokenData(
+    tokenData,
+    sourceGraph,
+    cfg,
+    expiresIn,
+    expiresAt
+  );
 
   return sourceSettings;
 }
@@ -1768,6 +1823,80 @@ function redeemAuthorizationCodeWithRetry(authPayload, callback) {
 
 // Check if token needs refresh and refresh if necessary
 /**
+ * @param {Partial<GraphSettings>} graph
+ * @param {AuthConfig} authConfig
+ * @returns {TokenError|null}
+ */
+function getPreRefreshTokenError(graph, authConfig) {
+  if (!graph.accessToken && !graph.refreshToken) {
+    return createTokenError(
+      'missing_access_token',
+      'Not signed in - open settings and sign in again',
+      {
+        requiresReauth: true
+      }
+    );
+  }
+
+  if (authConfig.hasInvalidClientId) {
+    return createTokenError(
+      'invalid_client_config',
+      'Saved custom Client ID is invalid - open settings and sign in again',
+      {
+        requiresReauth: true
+      }
+    );
+  }
+
+  return null;
+}
+
+/**
+ * @param {number} newExpiresAt
+ */
+function warnIfRefreshedTokenExpiresSoon(newExpiresAt) {
+  // Five minutes from now is the earliest expiry that counts as healthy.
+  var minAcceptableExpiry = Date.now() + 5 * 60 * 1000;
+  if (newExpiresAt && newExpiresAt < minAcceptableExpiry) {
+    console.log(
+      'WARNING: Refreshed token expires too soon (' +
+        Math.round((newExpiresAt - Date.now()) / 1000) +
+        's). Possible Entra app configuration issue.'
+    );
+  }
+}
+
+/**
+ * @param {AuthConfig} authConfig
+ * @param {TokenError|null} error
+ * @param {TokenData|null} [tokens]
+ */
+function handleTokenRefreshComplete(authConfig, error, tokens) {
+  if (error) {
+    console.log('Token refresh failed in PKJS: ' + JSON.stringify(error));
+    if (error.requiresReauth) {
+      sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
+    }
+    flushRefreshWaiters(error, null);
+    return;
+  }
+
+  var refreshed = /** @type {TokenData} */ (tokens);
+  warnIfRefreshedTokenExpiresSoon(refreshed.expiresAt || 0);
+
+  var latestSettings = getSettings();
+  var mergedSettings = applyTokenDataToSettings(
+    latestSettings,
+    refreshed,
+    authConfig
+  );
+  setSettings(mergedSettings);
+
+  sendAuthStateToWatch(AUTH_STATE_OK);
+  flushRefreshWaiters(null, refreshed.accessToken);
+}
+
+/**
  * @param {TokenCallback} callback
  * @param {{forceRefresh?: boolean}} [options]
  */
@@ -1777,29 +1906,9 @@ function ensureValidToken(callback, options) {
   var authConfig = getAuthConfig(settings);
   var graph = settings.graph || /** @type {Partial<GraphSettings>} */ ({});
 
-  if (!graph.accessToken && !graph.refreshToken) {
-    callback(
-      createTokenError(
-        'missing_access_token',
-        'Not signed in - open settings and sign in again',
-        {
-          requiresReauth: true
-        }
-      )
-    );
-    return;
-  }
-
-  if (authConfig.hasInvalidClientId) {
-    callback(
-      createTokenError(
-        'invalid_client_config',
-        'Saved custom Client ID is invalid - open settings and sign in again',
-        {
-          requiresReauth: true
-        }
-      )
-    );
+  var preRefreshError = getPreRefreshTokenError(graph, authConfig);
+  if (preRefreshError) {
+    callback(preRefreshError);
     return;
   }
 
@@ -1861,37 +1970,7 @@ function ensureValidToken(callback, options) {
     authConfig,
     graph.refreshToken,
     function (error, tokens) {
-      if (error) {
-        console.log('Token refresh failed in PKJS: ' + JSON.stringify(error));
-        if (error.requiresReauth) {
-          sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
-        }
-        flushRefreshWaiters(error, null);
-        return;
-      }
-
-      // Validate the new token has a meaningful future expiry
-      var refreshed = /** @type {TokenData} */ (tokens);
-      var newExpiresAt = refreshed.expiresAt || 0;
-      var minAcceptableExpiry = Date.now() + 5 * 60 * 1000; // 5 minutes from now
-      if (newExpiresAt && newExpiresAt < minAcceptableExpiry) {
-        console.log(
-          'WARNING: Refreshed token expires too soon (' +
-            Math.round((newExpiresAt - Date.now()) / 1000) +
-            's). Possible Entra app configuration issue.'
-        );
-      }
-
-      var latestSettings = getSettings();
-      var mergedSettings = applyTokenDataToSettings(
-        latestSettings,
-        refreshed,
-        authConfig
-      );
-      setSettings(mergedSettings);
-
-      sendAuthStateToWatch(AUTH_STATE_OK);
-      flushRefreshWaiters(null, refreshed.accessToken);
+      handleTokenRefreshComplete(authConfig, error, tokens);
     }
   );
 }
