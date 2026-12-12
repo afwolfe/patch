@@ -1,0 +1,14 @@
+name: check
+on: [push, pull_request]
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci --prefix config-page
+      - run: npm run lint --prefix config-page
+      - run: npm test --prefix config-page
+      - run: npm run build --prefix config-page

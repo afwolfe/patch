@@ -1,0 +1,39 @@
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: [config-page/**, docs/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: config-page
+      - run: npm test
+        working-directory: config-page
+      - run: npm run build
+        working-directory: config-page
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: config-page/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
