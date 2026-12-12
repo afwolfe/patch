@@ -30,19 +30,19 @@ Pebble no longer provides a hosted OAuth receiver endpoint. The app therefore mi
 
 ### 1. Host the Receiver Page
 
-This repository now includes a publish-ready site folder:
+This repository includes the page source (Vite/React), built and deployed by a GitHub Actions workflow:
 
-- `docs/index.html`
+- `config-page/` (source for the hosted page)
 
 Publish it with GitHub Pages:
 
 1. Open repository **Settings** > **Pages**.
-2. Set source to branch `main` and folder `/docs`.
-3. Save and wait for deployment.
+2. Set source to **GitHub Actions** (workflow: `.github/workflows/pages.yml`, runs on push to `main`).
+3. Push to `main` and wait for the workflow to deploy.
 
 Expected URL for this repository:
 
-- `https://mattnovelli.github.io/patch/`
+- `https://afwolfe.github.io/patch/`
 
 This URL becomes your OAuth redirect URI and Pebble config URL.
 
@@ -94,7 +94,7 @@ var CONFIG_PAGE_URL = OAUTH_CONFIG.redirectUri;
 
 Notes:
 
-- `CONFIG_PAGE_URL` should point to the hosted GitHub Pages URL for `docs/index.html`.
+- `CONFIG_PAGE_URL` should point to the hosted GitHub Pages URL for the `config-page/` build.
 - The same URL should be in Azure Redirect URI.
 - The hosted page defaults to the shared client ID above.
 - The hosted page includes an expandable **Bring your own Entra app** section with a self-host tutorial and custom Client ID input.

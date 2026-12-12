@@ -20,7 +20,7 @@ This Pebble smartwatch application is a critical component in a larger workflow 
    - Integrates with Microsoft Graph API for email sending
    - Formats voice messages into structured JSON for iOS processing
 
-3. **Hosted OAuth Receiver (GitHub Pages)** - `../docs/index.html`
+3. **Hosted OAuth Receiver (GitHub Pages)** - `../config-page/` (built to GitHub Pages)
    - Handles Microsoft OAuth Authorization Code + PKCE flow
    - Receives callback and packages `code` + PKCE verifier metadata for PKJS
    - Returns settings payload to Pebble via `pebblejs://close#...`
@@ -111,7 +111,7 @@ The application sends emails with a specific structure that the iOS Shortcut rec
    - Note Client ID and Tenant ID
 
 2. **Production Deployment**
-   - Host `docs/index.html` on GitHub Pages (or equivalent static HTTPS host)
+   - Deploy `config-page/` to GitHub Pages (`.github/workflows/pages.yml`) (or equivalent static HTTPS host)
    - Use the same hosted URL in Azure redirect URI and PKJS `CONFIG_PAGE_URL`
    - Hosted page returns callback payload; PKJS handles token exchange/refresh (no backend required)
    - Auth callback payload is returned to Pebble through `pebblejs://close#...`
@@ -183,7 +183,7 @@ The iOS Shortcut (not included in this repository) should:
    - Configure OAuth permissions and redirect URI
    - Update OAuth configuration in code with hosted config/receiver URL
 2. **Deploy Hosted Config Page**
-   - Publish `docs/index.html` to GitHub Pages
+   - Deploy `config-page/` to GitHub Pages
    - Verify the same URL is used as Azure redirect URI
 3. Install app on Pebble watch
 4. Complete OAuth sign-in flow via configuration page
