@@ -406,10 +406,6 @@ function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
     body: JSON.stringify(body)
   }).then(function (response) {
     console.log('Email API response status: ' + response.status);
-    console.log(
-      'Email API response headers: ' +
-        JSON.stringify(Array.from(response.headers.entries()))
-    );
 
     if (response.status === 202 || response.status === 200) {
       console.log('SUCCESS: Email sent successfully via fetch');
