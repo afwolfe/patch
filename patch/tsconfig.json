@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2015",
+    "lib": ["es5", "dom", "es2015.promise"],
+    "module": "commonjs",
+    "types": []
+  },
+  "include": ["src/pkjs/**/*.js", "types/**/*.d.ts"]
+}
