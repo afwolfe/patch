@@ -64,6 +64,10 @@ export const launch = {
   fromDraft: fromDraft !== null,
   /** 1 when PKJS holds a usable token. Anything else needs a sign-in. */
   authState: Number(q.get('auth_state')),
+  /** Last auth failure from PKJS, set only while reauth is required. Empty when absent. */
+  authError: q.get('auth_error') ?? '',
+  /** Last Graph sendMail failure from PKJS. Empty when the last send succeeded. */
+  sendError: q.get('send_error') ?? '',
   tenant,
   scope,
 }
