@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  EMOJI_CODES, MAX_CANNED, MAX_CANNED_LEN, buildPayload, normalizeCannedMessages, normalizeContacts,
+  EMOJI_CODES, MAX_CANNED, MAX_CANNED_LEN, buildPayload, closeUrl, normalizeCannedMessages, normalizeContacts,
   normalizeEmoji, parseSettings, rowErrors,
 } from '../src/lib/settings.ts'
 import {
@@ -127,4 +127,8 @@ test('callback: errors', () => {
   assert.deepEqual(parseCallback('?code=C&state=X', 'S', 'V'), { ok: false, error: 'OAuth state mismatch. Please sign in again.' })
   assert.deepEqual(parseCallback('?code=C', 'S', 'V'), { ok: false, error: 'OAuth state mismatch. Please sign in again.' })
   assert.deepEqual(parseCallback('?code=C&state=S', 'S', null), { ok: false, error: 'Missing PKCE verifier. Please sign in again.' })
+})
+
+test('closeUrl: pebblejs scheme followed by the encoded JSON', () => {
+  assert.equal(closeUrl({ a: 'x y' }), 'pebblejs://close#' + encodeURIComponent('{"a":"x y"}'))
 })

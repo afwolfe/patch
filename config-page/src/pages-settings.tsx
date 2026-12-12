@@ -156,7 +156,7 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
                     <Input
                       aria-label="Name"
                       aria-invalid={!!errors[c.id] && !c.name.trim()}
-                      className="min-w-0 flex-1 basis-0 px-2"
+                      className="min-w-0 flex-1 px-2"
                       placeholder="Name"
                       value={c.name}
                       onChange={(e) => editContact(c.id, { name: e.target.value })}
@@ -165,7 +165,7 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
                       aria-label="Phone"
                       aria-invalid={!!errors[c.id] && !c.phone.trim()}
                       type="tel"
-                      className="min-w-0 flex-1 basis-0 px-2"
+                      className="w-[6.75rem] shrink-0 px-2"
                       placeholder="Phone"
                       value={c.phone}
                       onChange={(e) => editContact(c.id, { phone: e.target.value })}
