@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fast checks for the Pebble app in patch/. Skipped when no staged file is under patch/.
+git diff --cached --name-only | grep -q '^patch/' || exit 0
+cd patch || exit 1
+exec npm run --silent lint && npm run --silent typecheck && npm run --silent format:check && npm run --silent format:c:check

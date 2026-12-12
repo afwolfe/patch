@@ -1,0 +1,4 @@
+#!/bin/sh
+# Full checks for the Pebble app in patch/.
+cd patch || exit 1
+exec npm run --silent check
