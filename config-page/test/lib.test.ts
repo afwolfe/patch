@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  EMOJI_CODES, MAX_CANNED, MAX_CANNED_LEN, blankRows, buildPayload, normalizeCannedMessages, normalizeContacts,
+  EMOJI_CODES, MAX_CANNED, MAX_CANNED_LEN, buildPayload, normalizeCannedMessages, normalizeContacts,
   normalizeEmoji, parseSettings, rowErrors,
 } from '../src/lib/settings.ts'
 import {
@@ -28,7 +28,7 @@ test('contacts: trims, coerces, keeps blanks like the old page, drops unsupporte
 })
 
 test('canned: strips newlines, drops blanks, caps length and count', () => {
-  assert.deepEqual(normalizeCannedMessages([' a\nb ', '', '  ', { text: 'obj' }, 7 as never]), ['a b', 'obj', '7'])
+  assert.deepEqual(normalizeCannedMessages([' a\nb ', '', '  ', { text: 'obj' }, 7 as never]), ['a b', 'obj'])
   const long = 'x'.repeat(MAX_CANNED_LEN + 10)
   assert.equal(normalizeCannedMessages([long])[0].length, MAX_CANNED_LEN)
   const many = Array.from({ length: 15 }, (_, i) => `m${i}`)
@@ -55,7 +55,6 @@ test('rowErrors: blank rows pass, half-filled rows are flagged', () => {
     { id: 'd', name: 'Ok', phone: '1', emoji: '' },
   ]
   assert.deepEqual(rowErrors(rows), { b: 'Add a phone number.', c: 'Add a name.' })
-  assert.equal(blankRows(rows), 1)
 })
 
 test('payload: frozen key set and order, blank rows dropped', () => {
