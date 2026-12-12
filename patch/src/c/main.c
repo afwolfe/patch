@@ -898,13 +898,12 @@ static void menu_select_click(MenuLayer *menu_layer, MenuIndex *index, void *con
   if (s_contact_count == 0) return;
   s_selected_index = index->row;
 
-#ifdef PBL_TOUCH
   // Touch has no long-press, so offer dictation and the canned replies together.
-  if (s_canned_count > 0 && s_canned_window) {
+  // Checked at runtime: false when the watch has no touchscreen or touch is disabled.
+  if (touch_service_is_enabled() && s_canned_count > 0 && s_canned_window) {
     open_canned_window(true);
     return;
   }
-#endif
 
   start_dictation();
 }
