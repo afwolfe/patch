@@ -421,6 +421,7 @@ function sendEmailWithFetch(accessToken, body, contact, onUnauthorized) {
   Promise.race([fetchPromise, timeoutPromise])
     .then(function () {
       console.log('Email sending completed successfully!');
+      clearSendError();
       /** @type {AppMessage} */
       var msg = {};
       msg[KEY_STATUS] = 'Email sent to ' + contact.name + '!';
@@ -449,6 +450,7 @@ function sendEmailWithXHR(accessToken, body, contact, onUnauthorized) {
 
       if (xhr.status === 202 || xhr.status === 200) {
         console.log('SUCCESS: Email sent successfully via XHR');
+        clearSendError();
         /** @type {AppMessage} */
         var msg = {};
         msg[KEY_STATUS] = 'Email sent to ' + contact.name + '!';
@@ -497,19 +499,24 @@ function containsAnyNeedle(text, needles) {
  * @param {string} errorMsg
  * @param {string} lowerMsg
  * @param {boolean} isUnauthorized
+ * @param {number} status
  * @returns {string}
  */
-function toEmailErrorMessage(errorMsg, lowerMsg, isUnauthorized) {
+function toEmailErrorMessage(errorMsg, lowerMsg, isUnauthorized, status) {
   if (isUnauthorized) {
     return 'Access token expired - please sign in again';
   }
 
-  if (containsAnyNeedle(lowerMsg, ['403', 'forbidden'])) {
+  if (status === 403) {
     return 'Permission denied - check token permissions';
   }
 
-  if (lowerMsg.indexOf('400') !== -1) {
+  if (status === 400) {
     return 'Invalid email format';
+  }
+
+  if (status === 429) {
+    return 'Outlook is rate limiting sends - wait and retry';
   }
 
   if (lowerMsg.indexOf('timeout') !== -1) {
@@ -534,16 +541,26 @@ function handleEmailError(err, contact, onUnauthorized) {
 
   var errorMsg = String((err && err.message) || err);
   var lowerMsg = errorMsg.toLowerCase();
+  // Classify by the HTTP status at the start of the message, not by digits that
+  // happen to appear anywhere in Graph's response body (request IDs, dates).
+  var statusMatch = errorMsg.match(/^HTTP (\d{3})/);
+  var status = statusMatch ? Number(statusMatch[1]) : 0;
   var isUnauthorized =
-    errorMsg.indexOf('HTTP 401') === 0 ||
-    lowerMsg.indexOf('unauthorized') !== -1;
+    status === 401 || lowerMsg.indexOf('unauthorized') !== -1;
 
   if (isUnauthorized && typeof onUnauthorized === 'function') {
     onUnauthorized();
     return;
   }
 
-  var userMessage = toEmailErrorMessage(errorMsg, lowerMsg, isUnauthorized);
+  rememberSendError(status, errorMsg);
+
+  var userMessage = toEmailErrorMessage(
+    errorMsg,
+    lowerMsg,
+    isUnauthorized,
+    status
+  );
 
   /** @type {AppMessage} */
   var msg = {};
@@ -555,6 +572,66 @@ function handleEmailError(err, contact, onUnauthorized) {
     userMessage.indexOf('expired') !== -1
   ) {
     sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
+  }
+}
+
+// Last Graph sendMail failure, shown on the config page (Graph error code and
+// message only; the response body never contains tokens).
+var LAST_SEND_ERROR_STORAGE_KEY = 'patch_last_send_error';
+
+/**
+ * @param {number} status
+ * @param {string} rawMessage
+ */
+function rememberSendError(status, rawMessage) {
+  var text = String(rawMessage || '');
+  var bodyStart = text.indexOf('{');
+  var detail = '';
+
+  if (bodyStart !== -1) {
+    try {
+      var body = JSON.parse(text.slice(bodyStart));
+      var graphError = (body && body.error) || {};
+      detail = [graphError.code, graphError.message].filter(Boolean).join(': ');
+    } catch (e) {
+      detail = '';
+    }
+  }
+
+  if (!detail) {
+    detail = text.replace(/^HTTP \d{3}:\s*/, '');
+  }
+  if (detail.length > 200) {
+    detail = detail.slice(0, 200) + '...';
+  }
+
+  try {
+    localStorage.setItem(
+      LAST_SEND_ERROR_STORAGE_KEY,
+      (status ? 'HTTP ' + status + ': ' : '') +
+        detail +
+        ' (' +
+        new Date().toLocaleString() +
+        ')'
+    );
+  } catch (e) {
+    console.log('Unable to store last send error: ' + e);
+  }
+}
+
+function clearSendError() {
+  try {
+    localStorage.removeItem(LAST_SEND_ERROR_STORAGE_KEY);
+  } catch (e) {
+    // ignore
+  }
+}
+
+function getLastSendError() {
+  try {
+    return String(localStorage.getItem(LAST_SEND_ERROR_STORAGE_KEY) || '');
+  } catch (e) {
+    return '';
   }
 }
 
@@ -1327,6 +1404,63 @@ function parseCodeRedeemFailure(status, responseText) {
   });
 }
 
+// The last sign-in/refresh failure, shown on the config page so users can see
+// Microsoft's actual error without capturing phone logs.
+var LAST_AUTH_ERROR_STORAGE_KEY = 'patch_last_auth_error';
+
+/**
+ * @param {any} error
+ * @returns {string}
+ */
+function describeAuthError(error) {
+  if (!error) {
+    return '';
+  }
+
+  var code = String(error.errorCode || error.code || 'error');
+  var description = String(error.errorDescription || error.message || '');
+  var aadsts = description.match(/AADSTS\d+/);
+  // Microsoft descriptions end with trace/correlation IDs; keep the readable part.
+  var firstLine = description.split(/\r?\n|Trace ID:/)[0].trim();
+  if (firstLine.length > 200) {
+    firstLine = firstLine.slice(0, 200) + '...';
+  }
+
+  var status = error.status ? ' (HTTP ' + error.status + ')' : '';
+  return (
+    code +
+    status +
+    (aadsts && firstLine.indexOf(aadsts[0]) === -1 ? ' ' + aadsts[0] : '') +
+    (firstLine ? ': ' + firstLine : '')
+  );
+}
+
+/**
+ * @param {any} error
+ */
+function rememberAuthError(error) {
+  try {
+    if (error) {
+      localStorage.setItem(
+        LAST_AUTH_ERROR_STORAGE_KEY,
+        describeAuthError(error)
+      );
+    } else {
+      localStorage.removeItem(LAST_AUTH_ERROR_STORAGE_KEY);
+    }
+  } catch (e) {
+    console.log('Unable to store last auth error: ' + e);
+  }
+}
+
+function getLastAuthError() {
+  try {
+    return String(localStorage.getItem(LAST_AUTH_ERROR_STORAGE_KEY) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
 /**
  * @param {number} attemptNumber
  * @returns {number}
@@ -1386,6 +1520,16 @@ function buildConfigPageUrl(settings, authConfig, options) {
     'auth_state=' + authState,
     'auto_persist=' + (autoPersist ? '1' : '0')
   ];
+
+  var lastAuthError = getLastAuthError();
+  if (lastAuthError && authState === AUTH_STATE_REAUTH_REQUIRED) {
+    parts.push('auth_error=' + encodeURIComponent(lastAuthError));
+  }
+
+  var lastSendError = getLastSendError();
+  if (lastSendError) {
+    parts.push('send_error=' + encodeURIComponent(lastSendError));
+  }
 
   return CONFIG_PAGE_URL + sep + parts.join('&');
 }
@@ -1913,6 +2057,7 @@ function handleTokenRefreshComplete(authConfig, error, tokens) {
   if (error) {
     console.log('Token refresh failed in PKJS: ' + JSON.stringify(error));
     if (error.requiresReauth) {
+      rememberAuthError(error);
       sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
     }
     flushRefreshWaiters(error, null);
@@ -1929,6 +2074,7 @@ function handleTokenRefreshComplete(authConfig, error, tokens) {
     authConfig
   );
   setSettings(mergedSettings);
+  rememberAuthError(null);
 
   sendAuthStateToWatch(AUTH_STATE_OK);
   flushRefreshWaiters(null, refreshed.accessToken);
