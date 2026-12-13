@@ -132,3 +132,12 @@ test('callback: errors', () => {
 test('closeUrl: pebblejs scheme followed by the encoded JSON', () => {
   assert.equal(closeUrl({ a: 'x y' }), 'pebblejs://close#' + encodeURIComponent('{"a":"x y"}'))
 })
+
+test('sign out: payload flags logout and never carries an auth code', async () => {
+  const { buildSignOutPayload } = await import('../src/lib/settings.ts')
+  const draft = { contacts: [], canned: [], targetEmail: '', quitAfterSend: false, allLowercase: false, removeTrailingPeriod: false }
+  const p = buildSignOutPayload(draft, { clientId: 'x' }) as Record<string, unknown>
+  assert.equal(p.logout, true)
+  assert.equal('graphAuth' in p, false)
+  assert.deepEqual(p.graph, { clientId: 'x' })
+})

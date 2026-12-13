@@ -136,3 +136,8 @@ export function buildPayload(d: Draft, graph: Record<string, unknown>, graphAuth
 export function closeUrl(payload: unknown): string {
   return 'pebblejs://close#' + encodeURIComponent(JSON.stringify(payload))
 }
+
+/** Same as buildPayload plus `logout`, which makes PKJS delete the stored tokens. Never carries a pending code. */
+export function buildSignOutPayload(d: Draft, graph: Record<string, unknown>) {
+  return { ...buildPayload(d, graph, null), logout: true }
+}

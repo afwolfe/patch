@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { CircleAlert, CircleCheck, LogIn, Plus, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, LogIn, LogOut, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardLabel } from '@/components/ui/card'
@@ -12,11 +12,11 @@ import { EmojiPicker } from '@/components/EmojiPicker'
 import { Page, Row, Stack } from '@/components/Page'
 import { SortableList } from '@/components/SortableList'
 import { useAuth } from '@/hooks-auth'
-import { launch } from '@/lib/boot'
+import { KEY_DRAFT, launch } from '@/lib/boot'
 import { visibleErrors } from '@/lib/last-errors'
 import { REDIRECT_URI } from '@/lib/oauth'
 import {
-  MAX_CANNED, MAX_CANNED_LEN, buildPayload, closeUrl, rowErrors, type CannedRow, type ContactRow, type Draft, type Settings,
+  MAX_CANNED, MAX_CANNED_LEN, buildPayload, buildSignOutPayload, closeUrl, rowErrors, type CannedRow, type ContactRow, type Draft, type Settings,
 } from '@/lib/settings'
 
 const SETUP_URL = 'https://github.com/afwolfe/patch/blob/main/patch/OAUTH_SETUP.md'
@@ -45,13 +45,15 @@ function insertAt<T>(list: T[], index: number, item: T): T[] {
   return next
 }
 
-function StatusStrip({ signedIn, pending, error, lastAuthError, lastSendError, onSignIn }: {
+function StatusStrip({ signedIn, pending, error, lastAuthError, lastSendError, justSignedOut, onSignIn, onSignOut }: {
   signedIn: boolean
   pending: boolean
   error: string | null
   lastAuthError: string | null
   lastSendError: string | null
   onSignIn: () => void
+  justSignedOut: boolean
+  onSignOut: () => void
 }) {
   const ok = pending || signedIn
   const title = pending ? 'Signed in' : signedIn ? 'Signed in' : 'Sign-in needed'
@@ -81,6 +83,29 @@ function StatusStrip({ signedIn, pending, error, lastAuthError, lastSendError, o
           <LogIn className="size-5" aria-hidden />
           {ok ? 'Sign in again' : 'Sign in with Microsoft'}
         </Button>
+        {ok && (
+          <Button variant="outline" onClick={onSignOut}>
+            <LogOut className="size-5" aria-hidden />
+            Sign out
+          </Button>
+        )}
+        {(ok || justSignedOut) && (
+          <p className="text-sm text-muted">
+            {justSignedOut ? 'Signed out. Save is not needed.' : 'Sign out deletes the tokens stored on this phone.'} The old refresh
+            token stays valid until it is revoked or expires. To revoke Patch&apos;s access, remove it at{' '}
+            <a className="font-semibold text-foreground underline underline-offset-2" href="https://myapps.microsoft.com">
+              myapps.microsoft.com
+            </a>{' '}
+            (work or school accounts) or{' '}
+            <a
+              className="font-semibold text-foreground underline underline-offset-2"
+              href="https://account.microsoft.com/privacy/app-access"
+            >
+              account.microsoft.com
+            </a>{' '}
+            (personal accounts).
+          </p>
+        )}
       </Stack>
     </Card>
   )
@@ -102,11 +127,12 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(launch.settings))
   const graph = launch.settings.graph
   const graphAuth = launch.settings.graphAuth
-  const pending = !!graphAuth?.code
+  const [signedOut, setSignedOut] = useState(false)
+  const pending = !!graphAuth?.code && !signedOut
   const payload = () => buildPayload(draft, graph, null)
   const auth = useAuth(payload)
   const shownErrors = visibleErrors({
-    signedIn: launch.authState === 1,
+    signedIn: launch.authState === 1 && !signedOut,
     authError: launch.authError,
     sendError: launch.sendError,
   })
@@ -118,6 +144,12 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const save = () => location.assign(closeUrl(buildPayload(draft, graph, graphAuth)))
+  // PKJS owns the tokens, so signing out hands it a logout flag and closes. The local reset covers the page until it closes.
+  function signOut() {
+    sessionStorage.removeItem(KEY_DRAFT)
+    setSignedOut(true)
+    location.assign(closeUrl(buildSignOutPayload(draft, graph)))
+  }
 
   const editContact = (id: string, patch: Partial<ContactRow>) =>
     set('contacts', draft.contacts.map((c) => (c.id === id ? { ...c, ...patch } : c)))
@@ -153,12 +185,14 @@ export function SettingsPage({ theme }: { theme: 'light' | 'dark' }) {
       }
     >
       <StatusStrip
-        signedIn={launch.authState === 1}
+        signedIn={launch.authState === 1 && !signedOut}
+        justSignedOut={signedOut}
         pending={pending}
         error={auth.error}
         lastAuthError={shownErrors.auth}
         lastSendError={shownErrors.send}
         onSignIn={auth.signIn}
+        onSignOut={signOut}
       />
 
       <Section title="Contacts">
