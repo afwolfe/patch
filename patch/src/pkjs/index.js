@@ -2056,8 +2056,24 @@ function warnIfRefreshedTokenExpiresSoon(newExpiresAt) {
 function handleTokenRefreshComplete(authConfig, error, tokens) {
   if (error) {
     console.log('Token refresh failed in PKJS: ' + JSON.stringify(error));
-    if (error.requiresReauth) {
+    if (error.errorCode === 'invalid_grant') {
+      // The refresh token is dead (revoked, expired or password changed). Keeping it only
+      // produces the same failure on every send, so drop the tokens and ask for sign-in.
+      var deadSettings = getSettings();
+      if (deadSettings.graph) {
+        clearGraphTokens(deadSettings.graph);
+        setSettings(deadSettings);
+      }
+      rememberAuthError({
+        errorCode: 'invalid_grant',
+        status: error.status,
+        errorDescription:
+          'Sign in again. ' + String(error.errorDescription || '')
+      });
+    } else if (error.requiresReauth) {
       rememberAuthError(error);
+    }
+    if (error.requiresReauth) {
       sendAuthStateToWatch(AUTH_STATE_REAUTH_REQUIRED);
     }
     flushRefreshWaiters(error, null);
@@ -2356,6 +2372,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
         mergedSettings.graph.expiresIn = 0;
         mergedSettings.graph.expiresAt = 0;
         mergedSettings.graph.tokenType = '';
+        rememberAuthError(null);
 
         setSettings(mergedSettings);
         sendContactsToWatch();
