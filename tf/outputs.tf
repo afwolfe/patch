@@ -9,13 +9,13 @@ output "tenant_id" {
 }
 
 output "redirect_uri" {
-  description = "Registered Web redirect URI."
+  description = "Registered public client redirect URI."
   value       = var.redirect_uri
 }
 
 output "scope" {
   description = "Scope string the app requests."
-  value       = join(" ", [for s in var.graph_scopes : s == "offline_access" ? s : "https://graph.microsoft.com/${s}" if s != "User.Read"])
+  value       = local.scope
 }
 
 output "oauth_config_js" {
@@ -23,9 +23,9 @@ output "oauth_config_js" {
   value       = <<-EOT
     var OAUTH_CONFIG = {
       clientId: "${azuread_application.patch.client_id}",
-      tenantId: "common",
+      tenantId: "${local.oauth_tenant_id}",
       redirectUri: "${var.redirect_uri}",
-      scope: "${join(" ", [for s in var.graph_scopes : s == "offline_access" ? s : "https://graph.microsoft.com/${s}" if s != "User.Read"])}",
+      scope: "${local.scope}",
       responseType: "code",
       responseMode: "query",
     };

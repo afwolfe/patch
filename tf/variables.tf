@@ -22,7 +22,7 @@ variable "sign_in_audience" {
 }
 
 variable "redirect_uri" {
-  description = "Hosted config page URL. Must equal REDIRECT_URI in config-page/src/lib/oauth.ts and OAUTH_CONFIG.redirectUri in patch/src/pkjs/index.js (exact match, trailing slash included). Registered on the Web and public client platforms, matching the verified working setup (see ../patch/OAUTH_SETUP.md)."
+  description = "Hosted config page URL. Must equal REDIRECT_URI in config-page/src/lib/oauth.ts and OAUTH_CONFIG.redirectUri in patch/src/pkjs/index.js (exact match, trailing slash included). Register it on the public client platform only. Registering it under Web requires a client secret. See ../patch/OAUTH_SETUP.md."
   type        = string
   default     = "https://afwolfe.github.io/patch/"
 

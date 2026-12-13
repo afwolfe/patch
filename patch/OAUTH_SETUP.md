@@ -51,12 +51,12 @@ This URL becomes your OAuth redirect URI and Pebble config URL.
 1. Go to [Azure Portal](https://portal.azure.com).
 2. Open **Microsoft Entra ID** > **App registrations** > **New registration**.
 3. Set **Redirect URI**:
-   - Platform: **Web**
+   - Platform: **Mobile and desktop applications** (public client)
    - URI: your GitHub Pages URL from Step 1 (exact match)
 
 Important:
 
-- Register the URI on **both** the **Web** and **Mobile and desktop applications** (public client) platforms. This matches the verified working registration.
+- Register the URI on the **Mobile and desktop applications** (public client) platform only. Do not add it under **Web**: Entra then demands a client secret (AADSTS70002).
 - Do not add the URI to the **Single-page application** platform. PKJS redeems the code, so SPA is not needed.
 - Redirect URI must match exactly (including trailing slash/path).
 
@@ -113,7 +113,7 @@ Notes:
 
 Important:
 
-- Keep the redirect URI on the Web and public client platforms, with public client flows enabled.
+- Keep the redirect URI on the public client platform only, with public client flows enabled.
 
 ## Testing
 
@@ -136,10 +136,10 @@ Important:
    - Verify Client ID and tenant.
    - Confirm `Mail.Send` and `offline_access` are granted.
    - Check that the hosted page URL in Azure matches `REDIRECT_URI` in `config-page/src/lib/oauth.ts`.
-   - Ensure the redirect URI is on the **Web** and public client platforms.
+   - Ensure the redirect URI is on the public client platform and not under **Web**.
 
 4. `AADSTS9002326` / cross-origin token redemption errors
-   - Check that the redirect URI is on the **Web** and public client platforms, not the SPA platform.
+   - Check that the redirect URI is on the public client platform, not Web or SPA.
    - Keep public client flows enabled.
 
 5. OAuth returns but Pebble does not save settings

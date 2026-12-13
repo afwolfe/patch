@@ -3,6 +3,16 @@
 
 data "azuread_client_config" "current" {}
 
+locals {
+  # User.Read stays in graph_scopes (registered and consented) but is left out of the scope
+  # string: Patch only calls sendMail, so the requested token needs Mail.Send and
+  # offline_access, nothing broader.
+  scope = join(" ", [for s in var.graph_scopes : s == "offline_access" ? s : "https://graph.microsoft.com/${s}" if s != "User.Read"])
+
+  # A single-tenant app cannot sign in through `common`, so use its own tenant.
+  oauth_tenant_id = var.sign_in_audience == "AzureADMyOrg" ? coalesce(var.tenant_id, data.azuread_client_config.current.tenant_id) : "common"
+}
+
 data "azuread_application_published_app_ids" "well_known" {}
 
 # Microsoft Graph service principal in this tenant, used to resolve scope names to IDs.
@@ -11,26 +21,18 @@ data "azuread_service_principal" "graph" {
 }
 
 resource "azuread_application" "patch" {
-  display_name     = var.display_name
-  sign_in_audience = var.sign_in_audience
-  owners           = coalescelist(var.owners, [data.azuread_client_config.current.object_id])
+  display_name            = var.display_name
+  prevent_duplicate_names = true
+  sign_in_audience        = var.sign_in_audience
+  owners                  = coalescelist(var.owners, [data.azuread_client_config.current.object_id])
 
   api {
     # Personal accounts require v2 tokens.
     requested_access_token_version = 2
   }
 
-  # Web platform: PKJS redeems the code and refreshes tokens (long-lived refresh tokens).
-  web {
-    redirect_uris = [var.redirect_uri]
-
-    implicit_grant {
-      access_token_issuance_enabled = false
-      id_token_issuance_enabled     = false
-    }
-  }
-
-  # Mobile/desktop (public client) platform. Mirrors the verified working registration.
+  # Mobile/desktop (public client) platform. Do NOT also register this URI under `web`:
+  # Entra then treats the app as confidential and demands client_secret (AADSTS70002).
   public_client {
     redirect_uris = [var.redirect_uri]
   }
